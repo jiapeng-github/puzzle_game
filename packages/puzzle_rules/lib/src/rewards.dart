@@ -48,6 +48,34 @@ class Settlement {
     if (state.config.game == Game.gobang && d['moves'] > 225) {
       throw StateError('落子数无效');
     }
+    if (state.config.game == Game.stackMatch) {
+      // Old snapshots predate shuffle. Treat absence as zero without rewriting
+      // their data, so an already-settled session retains its original digest.
+      final shuffles = d.containsKey('shuffles') ? d['shuffles'] : 0;
+      if (shuffles is! int || shuffles < 0 || shuffles > 3) {
+        throw StateError('洗牌次数无效');
+      }
+      for (final key in ['total', 'removed', 'undos', 'stashes']) {
+        if (d[key] is! int || (d[key] as int) < 0) {
+          throw StateError('叠牌指标无效：$key');
+        }
+      }
+      final expectedTotal = stackMatchProfile(state.config).total;
+      if (d['total'] != expectedTotal ||
+          d['removed'] > d['total'] ||
+          d['removed'] % 3 != 0 ||
+          d['undos'] > 3 ||
+          d['stashes'] > 1 ||
+          d['awaitingRescue'] == true ||
+          (state.outcome == 'won' && d['removed'] != d['total']) ||
+          (!state.assisted &&
+              (d['hints'] > 0 ||
+                  d['undos'] > 0 ||
+                  d['stashes'] > 0 ||
+                  shuffles > 0))) {
+        throw StateError('叠牌终局指标不一致');
+      }
+    }
   }
   List<Json> get results {
     final c = state.config, d = state.data;
@@ -65,8 +93,17 @@ class Settlement {
       'boosts',
       'blocks',
       'meteors',
+      'total',
+      'removed',
     ]) {
       if (d.containsKey(key)) metrics[key] = d[key];
+    }
+    if (c.game == Game.stackMatch) {
+      metrics['undos'] = d['undos'];
+      metrics['stashes'] = d['stashes'];
+      // Omit the new metric for historical states, including retries of a
+      // settlement made before shuffle was introduced.
+      if (d.containsKey('shuffles')) metrics['shuffles'] = d['shuffles'];
     }
     if (c.game == Game.sudoku) {
       metrics['independentCells'] = List.generate(
@@ -132,10 +169,16 @@ class Settlement {
               add('完成配对', {6: 10, 8: 15, 12: 20}[c.pairs]!);
               if (d['moves'] <= c.pairs + 2) add('细心配对奖励', 5);
             }
+          case Game.stackMatch:
+            if (outcome == 'won' && c.mode != 'tutorial' && state.started) {
+              add('关卡首次通关', [10, 20, 30][c.difficulty]);
+              if (!state.assisted) add('首次独立通关', 10);
+            }
         }
       }
       final eligible =
           state.started &&
+          !(c.game == Game.stackMatch && c.mode == 'tutorial') &&
           outcome != 'abandoned' &&
           ([Game.gobang, Game.flying, Game.game2048].contains(c.game) ||
               outcome == 'won');
@@ -194,6 +237,9 @@ int comparePerformance(Game game, Json a, Json b) {
     case Game.memory:
       final n = asc(am['moves'], bm['moves']);
       return n != 0 ? n : asc(a['durationMs'], b['durationMs']);
+    case Game.stackMatch:
+      final n = asc(a['durationMs'], b['durationMs']);
+      return n != 0 ? n : asc(am['moves'], bm['moves']);
   }
 }
 
@@ -209,7 +255,12 @@ List<Json> gameRanking(
         r['rules'] != rulesVersion) {
       return false;
     }
-    if ([Game.gobang, Game.match3, Game.sudoku].contains(c.game) &&
+    if ([
+          Game.gobang,
+          Game.match3,
+          Game.sudoku,
+          Game.stackMatch,
+        ].contains(c.game) &&
         r['assisted'] != assisted) {
       return false;
     }
@@ -219,6 +270,13 @@ List<Json> gameRanking(
             (c.mode == 'local' || c.difficulty == filter.difficulty),
       Game.sudoku => c.difficulty == filter.difficulty,
       Game.memory => c.pairs == filter.pairs,
+      Game.stackMatch =>
+        c.mode != 'tutorial' &&
+            filter.mode != 'tutorial' &&
+            r['outcome'] == 'won' &&
+            c.difficulty == filter.difficulty &&
+            c.level == filter.level &&
+            c.levelVersion == filter.levelVersion,
       Game.flying =>
         c.mode == filter.mode &&
             c.players.whereType<String>().length ==

@@ -1,0 +1,32 @@
+{
+  "status": "proposal",
+  "created": "2026-10-25",
+  "game": "萌宠叠叠消",
+  "projectId": "13926997783113436059",
+  "projectUrl": "https://stitch.withgoogle.com/projects/13926997783113436059",
+  "note": "These selected drafts are visual references, not implemented Flutter screens or validated game levels. play supersedes the initial 95bf0d3fb161491dbf423428ef33e260 draft.",
+  "previewViewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "screens": [
+    {
+      "key": "play",
+      "screenId": "636162b3eaa94d32a31661724daef63e",
+      "html": "play.stitch.html",
+      "preview": "play.png"
+    },
+    {
+      "key": "setup",
+      "screenId": "8bc1d7a8418341b38e09e4828d1ee0bc",
+      "html": "setup.stitch.html",
+      "preview": "setup.png"
+    },
+    {
+      "key": "result",
+      "screenId": "ce5a527692e14258bc2c5bd21c0f969f",
+      "html": "result.stitch.html",
+      "preview": "result.png"
+    }
+  ]
+}

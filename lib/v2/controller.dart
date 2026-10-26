@@ -21,6 +21,8 @@ class IslandModel extends ChangeNotifier {
   IslandModel({this.store, bool audioEnabled = true, Sound? sound})
     : sound = sound ?? Sound(enabled: audioEnabled);
   bool get reducedMotion => preferences['reducedMotion'] == true;
+  StackMatchProgress stackProgressFor(String player) =>
+      stackProgressFromRecords(records, player);
   Future<void> load() async {
     loading = true;
     error = null;
@@ -58,6 +60,14 @@ class IslandModel extends ChangeNotifier {
   }
 
   Future<Session> create(GameConfig config) async {
+    if (config.game == Game.stackMatch && config.mode != 'tutorial') {
+      final progress = await store!.stackProgress(config.players.first!);
+      if (!progress.isUnlocked(config.difficulty, config.level)) {
+        throw StateError(
+          '请先完成本档第${progress.unlockedThrough(config.difficulty)}关',
+        );
+      }
+    }
     final now = DateTime.now().toUtc(),
         seed = Random.secure().nextInt(0x7fffffff);
     final state = await compute(_create, {
@@ -110,6 +120,16 @@ int _gobang(Json state) {
   );
 }
 
+Json _stackShuffle(Json snapshot) {
+  final state = RuleState.fromJson(snapshot);
+  final result = Rules.apply(state, 'shuffle', {}, revision: state.revision);
+  return {
+    'accepted': result.accepted,
+    'event': result.event,
+    if (result.accepted) 'state': result.state.toJson(),
+  };
+}
+
 /// Owns time and async work; the rules package never imports Flutter or reads a
 /// wall clock. Every delayed result is checked against revision and lifetime.
 abstract interface class ActiveClock {
@@ -142,7 +162,7 @@ class PlayController extends ChangeNotifier {
       disposed = false,
       saved = false;
   bool _awaitingSave = false;
-  String? error;
+  String? error, notice;
   Json? receipt;
   int _last = 0, _checkpoint = 0, _memoryAt = 0, _generation = 0;
   PlayController(
@@ -154,7 +174,10 @@ class PlayController extends ChangeNotifier {
     paused = resumed && !session.state.terminal;
     _checkpoint = session.durationMs;
     _memoryAt = session.durationMs;
-    if (session.state.started && !paused && !session.state.terminal) {
+    if (session.state.started &&
+        !paused &&
+        !session.state.terminal &&
+        !awaitingRescue) {
       this.clock.start();
     }
     timer = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
@@ -165,8 +188,16 @@ class PlayController extends ChangeNotifier {
     }
   }
   RuleState get state => session.state;
+  bool get awaitingRescue =>
+      state.config.game == Game.stackMatch &&
+      state.data['awaitingRescue'] == true;
   bool get canInput =>
-      !paused && !busy && !thinking && !state.terminal && error == null;
+      !paused &&
+      !busy &&
+      !thinking &&
+      !awaitingRescue &&
+      !state.terminal &&
+      error == null;
   void _consume() {
     final now = clock.elapsedMilliseconds;
     session.durationMs += now - _last;
@@ -178,12 +209,34 @@ class PlayController extends ChangeNotifier {
   }
 
   Future<void> command(String cmd, [Json args = const {}]) async {
+    if (disposed ||
+        paused ||
+        busy ||
+        thinking ||
+        state.terminal ||
+        error != null) {
+      return;
+    }
+    if (state.config.game == Game.stackMatch && cmd == 'shuffle') {
+      await shuffleStackMatch();
+      return;
+    }
+    await _applyTransition(cmd, args);
+  }
+
+  Future<void> _applyTransition(
+    String cmd,
+    Json args, {
+    Transition? computed,
+  }) async {
     if (disposed || paused || busy || state.terminal || error != null) return;
     _consume();
     final before = state;
     try {
-      final result = Rules.apply(before, cmd, args, revision: before.revision);
+      final result =
+          computed ?? Rules.apply(before, cmd, args, revision: before.revision);
       if (!result.accepted) return;
+      notice = null;
       session.state = result.state;
       if (state.config.game == Game.memory) {
         if (cmd == 'flip' && state.data['remainingMs'] > 0) {
@@ -191,7 +244,14 @@ class PlayController extends ChangeNotifier {
         }
         if (cmd == 'tick') _memoryAt += args['ms'] as int;
       }
-      if (state.started && !clock.isRunning) clock.start();
+      if (state.started && !clock.isRunning && !awaitingRescue) clock.start();
+      if (awaitingRescue) {
+        clock.stop();
+        _consume();
+        model.sound.suspend();
+      } else if (before.data['awaitingRescue'] == true && !state.terminal) {
+        model.sound.game(state.config.game);
+      }
       if (state.terminal) {
         model.sound.finish();
         clock.stop();
@@ -209,7 +269,9 @@ class PlayController extends ChangeNotifier {
       await model.store!.save(session);
       _awaitingSave = false;
       if (disposed) return;
-      if (!paused && !state.terminal) model.sound.effect(result.event);
+      if (!paused && !state.terminal && !awaitingRescue) {
+        model.sound.effect(result.event);
+      }
       if (state.terminal) {
         await _settleSaved();
       } else {
@@ -293,8 +355,16 @@ class PlayController extends ChangeNotifier {
   Future<void> resume() async {
     if (disposed || error != null || busy || state.terminal) return;
     paused = false;
-    if (state.started && state.data['milestonePending'] != true) clock.start();
-    model.sound.game(state.config.game);
+    if (state.started &&
+        state.data['milestonePending'] != true &&
+        !awaitingRescue) {
+      clock.start();
+    }
+    if (awaitingRescue) {
+      model.sound.suspend();
+    } else {
+      model.sound.game(state.config.game);
+    }
     _notify();
     await _automate();
   }
@@ -330,6 +400,21 @@ class PlayController extends ChangeNotifier {
     }
   }
 
+  Future<void> abandon() async {
+    if (disposed || busy || saved || state.terminal) return;
+    await pause();
+    if (disposed || error != null) return;
+    session.state = Rules.apply(
+      state,
+      'abandon',
+      {},
+      revision: state.revision,
+    ).state;
+    session.endedAt = DateTime.now().toUtc();
+    _awaitingSave = true;
+    await settle();
+  }
+
   Future<void> _settleSaved() async {
     receipt = await model.store!.settle(session);
     saved = true;
@@ -344,7 +429,13 @@ class PlayController extends ChangeNotifier {
           (seat != null && state.config.players[seat] != null);
       model.sound.settlement(won: state.outcome == 'won' && humanWon);
     }
-    await model.refresh();
+    try {
+      await model.refresh();
+    } catch (_) {
+      // The settlement transaction already committed. A failed read must not
+      // turn that receipt into a retryable award or block leaving the page.
+      notice = '本局记录已保存，大厅数据暂未刷新，返回后会重试。';
+    }
   }
 
   Future<void> _automate() async {
@@ -422,6 +513,48 @@ class PlayController extends ChangeNotifier {
       }
       thinking = false;
       await command('hint', {'index': index});
+    } finally {
+      if (gen == _generation) thinking = false;
+      _notify();
+    }
+  }
+
+  /// Search runs off the UI isolate; leaving, pausing or changing revision makes
+  /// its answer stale, so it cannot consume a shuffle or rewrite a newer save.
+  Future<void> shuffleStackMatch() async {
+    if (!canInput || state.config.game != Game.stackMatch) return;
+    thinking = true;
+    notice = null;
+    _notify();
+    final rev = state.revision, gen = _generation;
+    try {
+      final result = await compute(_stackShuffle, state.toJson());
+      if (disposed || paused || rev != state.revision || gen != _generation) {
+        return;
+      }
+      thinking = false;
+      if (result['accepted'] == true) {
+        await _applyTransition(
+          'shuffle',
+          {},
+          computed: Transition(
+            RuleState.fromJson(Map<String, dynamic>.from(result['state'])),
+            true,
+            result['event'] as String?,
+          ),
+        );
+      } else {
+        notice = switch (result['event']) {
+          'stackShuffleUnsolvable' => '保留收集槽与暂存牌后无法完成洗牌，试试撤回或暂存。未消耗次数。',
+          'stackShuffleUnchanged' => '当前剩余牌没有找到不同的可解排列。未消耗次数。',
+          'stackShuffleUnverified' => '暂时未能确认重排后的通关路线。未消耗次数。',
+          _ => '本局洗牌已用完，或当前没有可重排的牌。未消耗次数。',
+        };
+      }
+    } catch (_) {
+      if (!disposed && gen == _generation) {
+        notice = '暂时无法完成洗牌，请稍后再试。未消耗次数。';
+      }
     } finally {
       if (gen == _generation) thinking = false;
       _notify();

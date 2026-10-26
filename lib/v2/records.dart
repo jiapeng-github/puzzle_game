@@ -18,6 +18,8 @@ String performance(Game game, Json r) {
       '${durationLabel(r['durationMs'], precise: true)} · 错误${m['errors']}次',
     Game.memory =>
       '${m['moves']}次 · ${durationLabel(r['durationMs'], precise: true)}',
+    Game.stackMatch =>
+      '${durationLabel(r['durationMs'], precise: true)} · ${m['moves']}次取牌',
   };
 }
 
@@ -32,25 +34,55 @@ String resultSummary(Game game, Json r, int duration) {
       '${durationLabel(duration, precise: true)} · 错误${m['errors']}次 · 提示${m['hints']}次',
     Game.memory =>
       '${m['moves']}次尝试 · ${durationLabel(duration, precise: true)}',
+    Game.stackMatch =>
+      '消除${m['removed']}/${m['total']}张 · ${m['moves']}次取牌 · ${durationLabel(duration, precise: true)}',
   };
 }
 
 class RecordsPage extends StatefulWidget {
   final IslandModel model;
-  const RecordsPage({super.key, required this.model});
+  final GameConfig? initialConfig;
+  final bool initialAssisted;
+  const RecordsPage({
+    super.key,
+    required this.model,
+    this.initialConfig,
+    this.initialAssisted = false,
+  });
   @override
   State<RecordsPage> createState() => _RecordsPageState();
 }
 
 class _RecordsPageState extends State<RecordsPage> {
-  int tab = 0, difficulty = 1, pairs = 8, humans = 1;
+  int tab = 0, difficulty = 1, pairs = 8, humans = 1, level = 1;
   Game game = Game.sudoku;
   bool assisted = false;
   String mode = 'ai', flightMode = 'adventure';
+  String levelVersion = stackMatchLevelVersion;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialConfig;
+    if (initial == null) return;
+    tab = 2;
+    game = initial.game;
+    difficulty = initial.difficulty;
+    pairs = initial.pairs;
+    humans = initial.players.whereType<String>().length;
+    if (game == Game.gobang) mode = initial.mode;
+    if (game == Game.flying) flightMode = initial.mode;
+    level = initial.level;
+    levelVersion = initial.levelVersion;
+    assisted = widget.initialAssisted;
+  }
+
   GameConfig get filter => GameConfig(
     game: game,
     difficulty: difficulty,
     pairs: pairs,
+    level: level,
+    levelVersion: levelVersion,
     mode: game == Game.gobang
         ? mode
         : game == Game.flying
@@ -82,6 +114,13 @@ class _RecordsPageState extends State<RecordsPage> {
   );
   @override
   Widget build(BuildContext context) {
+    final levelVersions = <String>{
+      stackMatchLevelVersion,
+      levelVersion,
+      for (final record in widget.model.records)
+        if (record['config']['game'] == Game.stackMatch.name)
+          record['config']['levelVersion'] as String? ?? 'stack-v1',
+    }.toList()..sort();
     final rows = tab == 2
         ? gameRanking(widget.model.records, filter, assisted: assisted)
         : tab == 0
@@ -124,15 +163,36 @@ class _RecordsPageState extends State<RecordsPage> {
                     const SizedBox(width: 8),
                   ],
                   if (game == Game.sudoku ||
+                      game == Game.stackMatch ||
                       (game == Game.gobang && mode == 'ai'))
                     options(
                       [0, 1, 2],
                       difficulty,
-                      (v) => ['入门', '进阶', '挑战'][v],
+                      (v) => game == Game.stackMatch
+                          ? ['入门', '标准', '挑战'][v]
+                          : ['入门', '进阶', '挑战'][v],
                       (v) => difficulty = v,
                     ),
                   if (game == Game.memory)
                     options([6, 8, 12], pairs, (v) => '$v对', (v) => pairs = v),
+                  if (game == Game.stackMatch) ...[
+                    const SizedBox(width: 8),
+                    options(
+                      [1, 2, 3, 4, 5],
+                      level,
+                      (v) => '第$v关',
+                      (v) => level = v,
+                    ),
+                    if (levelVersions.length > 1) ...[
+                      const SizedBox(width: 8),
+                      options(
+                        levelVersions,
+                        levelVersion,
+                        (v) => v,
+                        (v) => levelVersion = v,
+                      ),
+                    ],
+                  ],
                   if (game == Game.flying) ...[
                     options(
                       ['standard', 'adventure'],
@@ -152,6 +212,7 @@ class _RecordsPageState extends State<RecordsPage> {
                     Game.gobang,
                     Game.match3,
                     Game.sudoku,
+                    Game.stackMatch,
                   ].contains(game)) ...[
                     const SizedBox(width: 8),
                     options(
@@ -316,6 +377,8 @@ class _RecordsPageState extends State<RecordsPage> {
                     Game.match3 => '仅通关局：先比较成绩，再比较剩余步数。',
                     Game.sudoku => '同难度同辅助状态：先比较有效用时，再比较错误次数。点击记录可查看精确毫秒。',
                     Game.memory => '同对数：先比较尝试次数，再比较有效用时。点击记录可查看精确毫秒。',
+                    Game.stackMatch =>
+                      '同难度、同关卡版本、同关卡与辅助状态：先比较有效用时，再比较取牌次数；同成绩并列。',
                   }
                 : '家庭积分记录参与积累，同分同名次。',
             style: const TextStyle(fontSize: 12),
@@ -416,6 +479,27 @@ class _ProfilePageState extends State<ProfilePage> {
                     separatorBuilder: (_, i) => const SizedBox(height: 8),
                     itemBuilder: (context, i) {
                       final r = rows[i], c = GameConfig.fromJson(r['config']);
+                      final prefix = switch (c.game) {
+                        Game.flying =>
+                          c.mode == 'adventure' ? '冒险模式 · ' : '经典模式 · ',
+                        Game.stackMatch =>
+                          c.mode == 'tutorial'
+                              ? '教学关 · '
+                              : '${['入门', '标准', '挑战'][c.difficulty]}第${c.level}关 · ',
+                        _ => '',
+                      };
+                      final alreadyClaimed = r['alreadyClaimed'] as List? ?? [];
+                      final details = [
+                        r['endedAt'],
+                        (r['breakdown'] as Map).entries
+                            .map((e) => '${e.key} +${e.value}')
+                            .join(' / '),
+                        if (c.game == Game.stackMatch)
+                          '关卡版本：${c.levelVersion} · 撤回${r['metrics']['undos']}次 / 提示${r['metrics']['hints']}次 / 暂存${r['metrics']['stashes']}次',
+                        if (alreadyClaimed.isNotEmpty)
+                          '${alreadyClaimed.join('、')}奖励已领取，本次成绩仍已保存。',
+                        '规则：新版 · 有效用时 ${r['durationMs']}毫秒',
+                      ].where((line) => line != '').join('\n');
                       return ToyCard(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -426,14 +510,12 @@ class _ProfilePageState extends State<ProfilePage> {
                             '${gameNames[c.game.index]} · ${{'won': '完成 / 获胜', 'lost': '本局结束', 'draw': '平局', 'abandoned': '已放弃'}[r['outcome']]}',
                           ),
                           subtitle: Text(
-                            '${c.game == Game.flying ? (c.mode == 'adventure' ? '冒险模式 · ' : '经典模式 · ') : ''}${resultSummary(c.game, r, r['durationMs'])}\n${r['assisted'] == true ? '辅助对局' : '独立对局'} · 家庭积分 +${r['reward']}',
+                            '$prefix${resultSummary(c.game, r, r['durationMs'])}\n${r['assisted'] == true ? '辅助对局' : '独立对局'} · 家庭积分 +${r['reward']}',
                           ),
                           children: [
                             Padding(
                               padding: const EdgeInsets.all(12),
-                              child: Text(
-                                '${r['endedAt']}\n${(r['breakdown'] as Map).entries.map((e) => '${e.key} +${e.value}').join(' / ')}\n规则：新版 · 有效用时 ${r['durationMs']}毫秒',
-                              ),
+                              child: Text(details),
                             ),
                           ],
                         ),

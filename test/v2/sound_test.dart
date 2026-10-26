@@ -26,7 +26,12 @@ void main() {
       () async {
         sound.game(game);
         await sound.idle;
-        expect(music.playing, 'audio/music/game${game.index + 1}_music.mp3');
+        expect(
+          music.playing,
+          game == Game.stackMatch
+              ? 'audio/music/stack_match_music.mp3'
+              : 'audio/music/game${game.index + 1}_music.mp3',
+        );
         sound.effect('move');
         await sound.idle;
         log.clear();

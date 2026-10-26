@@ -79,7 +79,12 @@ void main() {
           );
           expect(card.top, greaterThanOrEqualTo(24));
           expect(card.bottom, lessThanOrEqualTo(size.height - 24));
-          for (final label in ['再来一局', '返回大厅', '查看纪录', if (failed) '重新保存']) {
+          for (final label in [
+            game == Game.stackMatch ? '选择关卡' : '再来一局',
+            '返回大厅',
+            '查看纪录',
+            if (failed) '重新保存',
+          ]) {
             final rect = tester.getRect(
               find.descendant(
                 of: find.byKey(const ValueKey('game-overlay-card')),

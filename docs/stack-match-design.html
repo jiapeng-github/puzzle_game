@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>萌宠叠叠消 V1 设计草案</title>
+<style>
+:root{--ink:#24334b;--cream:#fff8ec;--sky:#59bdf7;--mint:#65cdaa;--sun:#ffd45b;--coral:#ff7355}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.7 system-ui,-apple-system,"PingFang SC",sans-serif}main{max-width:1120px;margin:auto;padding:32px 24px 64px}header{padding:28px;background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px var(--ink)}h1{font-size:36px;line-height:1.25;margin:8px 0 16px}h2{font-size:24px;margin:34px 0 12px}h3{font-size:18px;margin:18px 0 8px}p{margin:8px 0 14px}.badge{display:inline-block;border:2px solid var(--ink);border-radius:30px;background:var(--sun);padding:3px 12px;font-weight:700}.muted{color:#566579}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{padding:18px;background:#fff;border:2px solid var(--ink);border-radius:18px}.blue{background:#e9f5ff}.green{background:#e5f7ed}.yellow{background:#fff1c4}table{width:100%;border-collapse:collapse;background:white}td,th{text-align:left;padding:12px;border-bottom:1px solid #d2d9e1}th{background:#e9f5ff}li{margin:6px 0}code{font:14px ui-monospace,monospace;background:#e9eff9;padding:2px 5px;border-radius:4px}a{color:#1a6899}figure{margin:20px 0}figure img{width:100%;border:2px solid var(--ink);border-radius:18px;background:white}figcaption{font-size:13px;color:#566579}.layout{display:grid;grid-template-columns:3fr 1fr;gap:12px}.layout div{padding:20px;text-align:center;border:2px solid var(--ink);border-radius:14px;background:white}.layout .bar{grid-column:1/-1;background:#e9f5ff}.layout .tray{background:#fff1c4}.small{font-size:13px}.warning{border-left:5px solid var(--coral);padding:10px 16px;background:#fff0e9}@media(max-width:700px){.cards{grid-template-columns:1fr}h1{font-size:28px}table{font-size:13px}td,th{padding:8px}}
+</style>
+<main>
+<header><span class="badge">第七款游戏 · 递增关卡与通关解锁</span><h1>萌宠叠叠消</h1><p>看清遮挡，安排取牌顺序，让三只相同萌宠一起回家。</p><p class="muted">2026年10月27日 · 已按本方案接入 Flutter。下方保留原 Stitch 草案，实际界面预览见下方链接；关卡难度仍可根据试玩反馈调校。</p></header>
+<div class="card green" style="margin-top:20px"><strong>Flutter 实现</strong><p>15个固定关卡＋教学关、七槽三消、满槽救援、三种道具、暂停存档、统一结算和按关卡分组排行均已接入。沿用动物素材与已有音乐；实际关卡采用宽幅分层牌阵，保持几何遮挡与可点击状态一致。</p><p><a href="stack-match/flutter/setup.png">关卡选择</a> · <a href="stack-match/flutter/play.png">对局</a> · <a href="stack-match/flutter/result.png">结算</a> · <a href="stack-match/flutter/play-small-large-text.png">小屏大字体</a></p></div>
+<p style="margin-top:24px"><a href="#screens">直接查看三张界面草案 ↓</a>　·　<a href="stack-match/manifest.json">设计版本索引</a></p>
+<h2>玩法定位</h2>
+<p>为“趣玩小岛”增加单人叠牌消除游戏。核心挑战是辨认遮挡关系并管理有限收集槽；与现有消消乐的交换连线、记忆翻牌的记住隐藏图案形成区别。首版采用现有动物卡面，保持离线、无广告、无付费救援和无倒计时的家庭体验。</p>
+<div class="cards"><div class="card blue"><h3>看得见才能拿</h3>全部牌面朝上。只有未被其他牌覆盖的牌可以点击，不设左右边缘限制。</div><div class="card yellow"><h3>七格收集槽</h3>拿到的牌进入槽内，同图案自动靠拢，三张相同立即消除。</div><div class="card green"><h3>清空即通关</h3>棋盘、收集槽、临时暂存区全部清空才算获胜。</div></div>
+<h2>逐关递增与解锁 · stack-v2</h2>
+<table><thead><tr><th>难度</th><th>总牌数</th><th>图案数量</th><th>最多层数</th><th>通关基础积分</th></tr></thead><tbody>
+<tr><td>入门</td><td>24 / 30 / 36 / 42 / 48张</td><td>4 / 4 / 5 / 5 / 6种</td><td>2层</td><td>10分</td></tr>
+<tr><td>标准</td><td>48 / 54 / 63 / 72 / 81张</td><td>5 / 6 / 6 / 7 / 8种</td><td>3层</td><td>20分</td></tr>
+<tr><td>挑战</td><td>72 / 90 / 108 / 126 / 144张</td><td>6 / 7 / 8 / 9 / 9种</td><td>4层</td><td>30分</td></tr>
+</tbody></table>
+<p>表内依次为第1～5关。每档牌量严格递增，图案种类逐步增加；构造解法中同类牌由集中到交错，消除后的收集槽峰值依次为2、3、4、5、6格（这是验证路线指标，不代表玩家最优解或实际胜率）。所有关卡仍为7格槽位、相同道具配额，附12张牌新手教学。</p>
+<p>每个角色、每档独立记录进度：第1关默认开放，通关并成功保存结算后才解锁下一关。辅助通关同样解锁，教学、失败、放弃不解锁；已通关可重玩。锁定关卡显示锁标记且不可选择，应用创建对局时再次校验前置关卡。</p>
+<p>解锁由 SQLite 已提交通关记录恢复，继承旧版连续通关进度；旧版跳关成绩不会跳过未完成的前置关卡。旧存档沿用完整牌面快照，新开局使用 stack-v2；成绩排行和首次领奖按关卡版本区分。</p>
+<p class="warning">每关必须通过规则模拟验证至少一条“无道具通关”的完整解法，保存解法用于验收。不能以“每种牌数都是3的倍数”代替可解性验证。首版使用已验证的固定关卡，随机生成与每日挑战放到后续。</p>
+<h2>取牌和失败判定</h2>
+<ol>
+<li>每张牌有稳定ID、图案、层级和阻挡者列表。上层牌与下层牌有正面积重叠即形成阻挡；同层牌不允许重叠。被遮挡牌点击时仅提示“先移开上面的牌”，不计操作或用时起点。</li>
+<li>有效点击立即更新规则状态，按图案分组进入收集槽；插入第三张时先执行消除，再判断槽满，动画只播放结果，不决定是否胜负。</li>
+<li>例如槽内已有6张，其中两张狐狸，此时再拿狐狸可消除成4张，应继续游戏，不能在落入第7格的瞬间判负。</li>
+<li>消除后仍满7格，且有可用撤回或暂存时进入“槽位已满”救援选择：只能使用救援或结束本局，不能继续取牌、归还暂存牌。救援弹层遮挡棋盘并暂停计时、音乐；保存并返回大厅不改变该状态。</li>
+<li>无可用救援时形成失败终局；有救援但选择“结束本局”同样记失败，家庭积分0。手动重新开始仍先确认放弃，记录0分。结算后不可再撤回。</li>
+<li>通关判定同时检查棋盘、收集槽和暂存区为空。消除进度=已消除张数／初始总张数；“剩余”包含三处全部未消除牌。</li>
+</ol>
+<h2>道具与操作边界</h2>
+<table><thead><tr><th>操作</th><th>次数</th><th>明确行为</th></tr></thead><tbody>
+<tr><td>撤回</td><td>每局3次</td><td>恢复上一笔有效操作之前的棋盘、收集槽、暂存区及消除进度，包括刚刚发生的三消。可撤回取牌、归还、暂存和洗牌操作；不回退用时、使用次数、累计操作数及辅助标记。</td></tr>
+<tr><td>洗牌</td><td>每局3次</td><td>只重排棋盘剩余牌的图案，保留各图案数量、位置与遮挡关系；收集槽和暂存区不变。生成与当前不同的排列，完整规则回放确认有通关路线后才扣次数并记为辅助。无法生成或验证时不修改状态、不扣次数；满槽救援时不可使用。首次取牌前洗牌不启动计时。</td></tr>
+<tr><td>暂存</td><td>每局1次</td><td>收集槽至少3张、暂存区为空时，将当前槽中最左侧3张移入独立的3格暂存区。这里不自动三消、不自动归还。槽未满时可逐张点击归还并正常消除；用过暂存后即使撤回也不返还次数。</td></tr>
+</tbody></table>
+<p>任一道具成功生效后，整局永久标记“辅助对局”。按钮在无可执行操作时禁用，失败或空操作不扣次数。撤回消耗并移除一条操作快照，不能对同一快照重复撤回；撤回后重新计算槽满与救援状态。不加入自动复活。旧存档中已经使用的提示记录保留，不再提供提示操作。</p>
+<p>用时从第一次有效取牌开始，暂停、后台和遮挡棋盘的满槽救援期间不累计；恢复对局后继续。累计操作数仅统计成功取牌和从暂存区归还，撤回不减少该计数。普通点击说明、被遮挡牌和无效按钮不计操作。</p>
+<h2>横屏界面</h2>
+<div class="layout"><div class="bar">返回大厅　　萌宠叠叠消 · 标准　　角色／用时／规则／暂停</div><div>棋盘：不规则叠牌，主要面积留给牌面<br>可取牌清晰、被遮挡牌压暗并保留轮廓</div><div>消除进度<br>3格临时暂存<br>撤回／洗牌／暂存</div><div class="tray">固定收集槽　□ □ □ □ □ □ □</div><div>简短动态提示</div></div>
+<ul>
+<li><strong>开局页：</strong>左侧三档难度与该档5个关卡按钮；右侧当前关卡的遮挡示意、7格槽演示和奖励。底部固定“开始游戏”，有存档时大厅“继续对局”直接恢复；救援状态恢复后仍显示救援选择。</li>
+<li><strong>对局页：</strong>1280×800横屏，顶部约72，棋盘区域约占宽度70%–75%，右侧约280–306。收集槽底部固定，槽位与道具始终完整可见；不将长规则堆进侧栏。</li>
+<li><strong>槽位提醒：</strong>0–4格正常，5格黄色提醒，6格珊瑚色加“仅剩1格”文字。不能只用颜色表达状态。7格满槽只在消除后判定。</li>
+<li><strong>暂停与结算：</strong>复用公共组件。暂停遮挡棋盘，返回大厅保存；结果页显示关卡、用时、有效取牌次数、道具用量、奖励拆分及保存状态。失败显示“清除了多少张”，不虚构胜利或额外积分。</li>
+<li><strong>满槽救援：</strong>提示“收集槽满了，试着腾出位置吧”，只展示当前可用的“撤回一步”“移入暂存”和次要的“结束本局”；同时提供“保存并回大厅”。禁止用关闭弹层继续取牌绕过满槽。无道具可用时直接进入失败结果。</li>
+<li><strong>结算按钮：</strong>保存成功后才开放“下一关”“查看纪录”；本档第5关完成时主按钮改为“选择关卡”。保存失败展示重试与错误原因，不提前显示“记录已保存”。</li>
+<li><strong>适配：</strong>1280×800和960×432、字体1.0与1.4都验收。矮屏压缩页眉和侧栏，将规则移至弹窗，收集槽不滚动。关卡几何按可点击露出面积验收，必要时切换紧凑牌阵模板，不靠无限缩小牌面塞入。关键触控目标至少44逻辑像素，优先48。</li>
+</ul>
+<h2>动画与音频</h2>
+<p>点牌轻压→沿弧线飞入槽内，同类牌平移让位→落位轻弹→三张同类牌聚合缩小、星点扩散并淡出→余牌平滑补位。取牌与暂存归还共用移动效果；减少动效时直接更新，不播放位移和粒子。命令串行提交，连续快点不会重复取牌。规则与存档立即提交，动画保留独立的显示快照；最后一组三消及满槽落位完成后才切换结算或救援页，暂停与尺寸变化会结束过渡并恢复已保存画面。</p>
+<p>收集、三消、提醒各一个短音效，BGM独占播放。暂停、后台和救援弹层停止游戏背景音乐；结算前停止游戏BGM并清除在途游戏音效，再播放一次结算音效。新游戏BGM需显式映射，不能用新增枚举下标拼接不存在的音频文件；缺少素材暂时静音。</p>
+<h2>家庭积分和排行榜</h2>
+<p>通关基础积分10／20／30；全程未使用道具再加10，最高分别20／30／40。失败、放弃、新手教学均为0。为避免固定关卡重复刷分，每个角色在同一关卡版本下只领取一次基础奖励；先辅助通关、后独立通关时仅补发10分独立奖励。重复游玩仍保存成绩，不重复发积分。</p>
+<p>新游戏积分并入现有家庭周榜、总榜，按结束时间归属上海时区周一。单项纪录按<strong>规则版本＋难度＋关卡ID＋关卡版本</strong>分组，独立与辅助分榜；通关用时少优先，相同用时以有效取牌／归还次数少优先，真实相同成绩同名次。同一角色每关保留个人最佳展示。不同随机牌局不直接比较完成用时。</p>
+<h2>工程接入方案</h2>
+<ul>
+<li>继续使用Flutter＋纯Dart规则引擎；该玩法可以用Stack、CustomPainter和Flutter动画完成，首版无需增加Flame。</li>
+<li>新增规则标识建议为<code>stackMatch</code>，放在现有枚举末尾；历史存档继续按游戏名称解码，逐处检查游戏图标、名称、音频、结算、排行的完整映射。</li>
+<li>状态保存：关卡版本／布局／每牌ID与状态／阻挡关系／收集槽顺序／暂存区顺序／撤回快照／道具计数／辅助标记／计时／revision／满槽救援标记。固定关卡的完整牌面快照随存档保存，更新关卡不改变未完成对局。</li>
+<li>规则命令：<code>pick</code>、<code>returnTile</code>、<code>stash</code>、<code>undo</code>、<code>shuffle</code>、<code>endRescue</code>、<code>abandon</code>。状态变更与断点存档复用现有串行控制器；洗牌构造与验证在独立任务中运行，结果必须核对revision。</li>
+<li>统一结算事务新增关卡领奖标记，唯一键包含角色／游戏／规则与关卡版本／关卡ID／奖励项；结果、领奖标记和积分账本同事务写入。保存失败仍可重试且不重复计分。</li>
+<li>现有全局规则版本需要向后兼容处理，不能仅提升<code>rulesVersion</code>导致六款旧游戏存档被拒绝。为新游戏使用独立布局版本并评估扩展GameConfig的可选字段。</li>
+<li>大厅由六项扩展至七项：保留有存档时的继续按钮，使用可滚动的三列网格并保持原卡片触控大小，不挤成七张窄卡。</li>
+</ul>
+<h2>实施顺序与验收</h2>
+<ol>
+<li>确认核心规则和Stitch主界面；建立12张教学关与各难度原型关。</li>
+<li>先验证遮挡、三消、满槽、暂存、撤回及洗牌边界；生成15关并逐关无道具自动通关。</li>
+<li>接入Flutter棋盘、固定收集槽、音频和减少动效，再接大厅、开局、公共暂停／结算、排行榜。</li>
+<li>回归：第7张组成三消继续；第7张不消除时救援；暂存牌未清空不可赢；撤回不返还次数／不减少用时；重复点击拒绝；后台与重启恢复一致；新旧存档兼容；重复结算与补发奖励幂等。</li>
+<li>布局验收必须检查所有7个槽、3个暂存位、道具及最后一行关卡按钮真实可见，而非仅检查是否抛RenderFlex错误。真机验证点击准确、遮挡命中和音频无重叠。</li>
+</ol>
+<h2 id="screens">界面草案</h2>
+<p><a href="https://stitch.withgoogle.com/projects/13926997783113436059">在现有 Stitch 项目查看新增草案</a>。下方保留原始设计快照；2026-10-26 起实际实现已将“提示”替换为“洗牌”。具体规则以本方案为准。牌阵、头像与数据均为视觉占位；正式卡面使用现有动物素材，逐图案裁切并等比例居中，避免邻图残边与拉伸。</p>
+<p class="small">预览由 Stitch 导出 HTML 在1280×800视口重新渲染，已检查开局与对局主要按钮的可见性。Flutter小屏、字体放大和真机触控属于后续实现验收；不要把固定尺寸草案直接作为响应式布局。源HTML依赖在线字体和Tailwind CDN，PNG预览可离线查看。</p>
+<figure><a href="stack-match/play.png"><img src="stack-match/play.png" alt="萌宠叠叠消横屏对局草案：左侧叠牌，底部7格收集槽，右侧进度与道具" loading="lazy"></a><figcaption>对局草案 · 1280×800 · <a href="stack-match/play.stitch.html">Stitch导出HTML</a> · 牌面状态为示意，正式布局由规则引擎驱动。</figcaption></figure>
+<figure><a href="stack-match/setup.png"><img src="stack-match/setup.png" alt="萌宠叠叠消关卡选择草案：三档难度、五关选择、预览和奖励" loading="lazy"></a><figcaption>关卡选择草案 · 1280×800 · <a href="stack-match/setup.stitch.html">Stitch导出HTML</a> · 关卡名称和预览为拟定示例。</figcaption></figure>
+<figure><a href="stack-match/result.png"><img src="stack-match/result.png" alt="萌宠叠叠消通关结算草案：独立通关、表现与首次积分拆分" loading="lazy"></a><figcaption>通关结算草案 · 1280×800 · <a href="stack-match/result.stitch.html">Stitch导出HTML</a> · 示范首次独立通关并保存成功的状态。</figcaption></figure>
+</main></html>

@@ -6,6 +6,7 @@ import 'storage.dart';
 import 'design.dart';
 import 'illustrations.dart';
 import 'stitch_art.dart';
+import 'stack_match.dart';
 import 'boards.dart' show CardBackDots;
 import 'play.dart';
 import 'records.dart';
@@ -124,7 +125,12 @@ class _HomePageState extends State<HomePage> {
               ? GameConfig(game: game, players: [m.role])
               : await showDialog<GameConfig>(
                   context: context,
-                  builder: (_) => SetupDialog(game: game, role: m.role),
+                  builder: (_) => game == Game.stackMatch
+                      ? StackMatchSetupPage(
+                          role: m.role,
+                          progress: m.stackProgressFor(m.role),
+                        )
+                      : SetupDialog(game: game, role: m.role),
                 );
           if (config == null) return;
           session = await m.create(config);
@@ -263,7 +269,7 @@ class _HomePageState extends State<HomePage> {
                   crossAxisSpacing: 24,
                   mainAxisSpacing: 20,
                 ),
-                itemCount: 6,
+                itemCount: Game.values.length,
                 itemBuilder: (context, i) {
                   final game = [
                         Game.game2048,
@@ -272,6 +278,7 @@ class _HomePageState extends State<HomePage> {
                         Game.flying,
                         Game.sudoku,
                         Game.memory,
+                        Game.stackMatch,
                       ][i],
                       save = m.saves[game];
                   final g = game.index;
@@ -282,8 +289,9 @@ class _HomePageState extends State<HomePage> {
                     '1–4人欢乐同玩',
                     '三档难度',
                     '主题配对',
+                    '叠牌三消 · 15关',
                   ];
-                  const colors = [mint, coral, sky, sun, lilac, mint];
+                  const colors = [mint, coral, sky, sun, lilac, mint, sun];
                   const buttons = [
                     '开始对弈',
                     '开始挑战',
@@ -291,6 +299,7 @@ class _HomePageState extends State<HomePage> {
                     '起飞对战',
                     '开启解题',
                     '翻牌挑战',
+                    '开始叠叠消',
                   ];
                   return ToyCard(
                     color: Colors.white,
@@ -558,6 +567,35 @@ class GameThumbnail extends StatelessWidget {
   const GameThumbnail(this.game, {super.key});
   @override
   Widget build(BuildContext context) {
+    if (game == Game.stackMatch.index) {
+      return Center(
+        child: SizedBox(
+          width: 160,
+          height: 76,
+          child: Stack(
+            children: [
+              for (var i = 0; i < 3; i++)
+                Positioned(
+                  left: 8 + i * 43,
+                  top: i == 1 ? 2 : 12,
+                  width: 57,
+                  height: 58,
+                  child: Transform.rotate(
+                    angle: (i - 1) * .14,
+                    child: ToyCard(
+                      radius: 12,
+                      depth: 3,
+                      padding: const EdgeInsets.all(4),
+                      color: i == 1 ? Colors.white : const Color(0xFFFFF5CB),
+                      child: const MemoryCardArt(theme: 'animals', index: 4),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     if (game == 0) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -736,43 +774,48 @@ class _SetupDialogState extends State<SetupDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog.fullscreen(
-    child: IslandPage(
-      title: widget.game == Game.flying
-          ? '飞行棋 · 模式与座位'
-          : '${gameNames[widget.game.index]} · 开局设置',
-      back: () => Navigator.pop(context),
-      actions: [
-        FamilyPortrait(widget.role, size: 42),
-        const SizedBox(width: 8),
-        Text(nameOf(widget.role)),
-      ],
-      child: Column(
-        children: [
-          Expanded(
-            child: widget.game == Game.memory
-                ? _memorySetup()
-                : SingleChildScrollView(child: _setupContent()),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              const Expanded(
-                child: Text('进度自动保存 · 准备好就出发吧', style: TextStyle(fontSize: 12)),
-              ),
-              ToyButton(
-                widget.game == Game.flying
-                    ? (flightMode == 'adventure' ? '起飞吧！开始冒险' : '开始经典对局')
-                    : '开始游戏',
-                icon: Icons.play_circle_outline,
-                onPressed: () => Navigator.pop(context, config),
-              ),
+  Widget build(BuildContext context) => widget.game == Game.stackMatch
+      ? StackMatchSetupPage(role: widget.role)
+      : Dialog.fullscreen(
+          child: IslandPage(
+            title: widget.game == Game.flying
+                ? '飞行棋 · 模式与座位'
+                : '${gameNames[widget.game.index]} · 开局设置',
+            back: () => Navigator.pop(context),
+            actions: [
+              FamilyPortrait(widget.role, size: 42),
+              const SizedBox(width: 8),
+              Text(nameOf(widget.role)),
             ],
+            child: Column(
+              children: [
+                Expanded(
+                  child: widget.game == Game.memory
+                      ? _memorySetup()
+                      : SingleChildScrollView(child: _setupContent()),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        '进度自动保存 · 准备好就出发吧',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    ToyButton(
+                      widget.game == Game.flying
+                          ? (flightMode == 'adventure' ? '起飞吧！开始冒险' : '开始经典对局')
+                          : '开始游戏',
+                      icon: Icons.play_circle_outline,
+                      onPressed: () => Navigator.pop(context, config),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-    ),
-  );
+        );
 
   Widget _setupContent() {
     if (widget.game == Game.memory) return _memorySetup();

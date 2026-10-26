@@ -1,0 +1,92 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "body": {
+    "width": 1280,
+    "height": 800
+  },
+  "buttons": [
+    {
+      "label": "返回大厅",
+      "x": 32,
+      "y": 12.5,
+      "width": 128,
+      "height": 44,
+      "visible": true
+    },
+    {
+      "label": "入门体验 2层 36 张牌 · 轻松上手",
+      "x": 51,
+      "y": 143,
+      "width": 217.734375,
+      "height": 74,
+      "visible": true
+    },
+    {
+      "label": "推荐 标准探索 3层 72 张牌 · 趣味交叠",
+      "x": 280.734375,
+      "y": 143,
+      "width": 217.734375,
+      "height": 74,
+      "visible": true
+    },
+    {
+      "label": "烧脑挑战 4层 108 张牌 · 深度策略",
+      "x": 510.46875,
+      "y": 143,
+      "width": 217.734375,
+      "height": 74,
+      "visible": true
+    },
+    {
+      "label": "当前选择 1 叠叠小岛",
+      "x": 51,
+      "y": 303,
+      "width": 124.234375,
+      "height": 84,
+      "visible": true
+    },
+    {
+      "label": "2 花丛迷径",
+      "x": 189.234375,
+      "y": 303,
+      "width": 124.234375,
+      "height": 84,
+      "visible": true
+    },
+    {
+      "label": "3 三岔树谷",
+      "x": 327.46875,
+      "y": 303,
+      "width": 124.25,
+      "height": 84,
+      "visible": true
+    },
+    {
+      "label": "4 彩蝶环峰",
+      "x": 465.71875,
+      "y": 303,
+      "width": 124.234375,
+      "height": 84,
+      "visible": true
+    },
+    {
+      "label": "5 金字塔阵",
+      "x": 603.953125,
+      "y": 303,
+      "width": 124.234375,
+      "height": 84,
+      "visible": true
+    },
+    {
+      "label": "开始叠叠消",
+      "x": 1060,
+      "y": 741.5,
+      "width": 188,
+      "height": 48,
+      "visible": true
+    }
+  ]
+}

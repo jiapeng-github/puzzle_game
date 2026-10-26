@@ -6,9 +6,9 @@ const rewardVersion = 'rewards-v2.0';
 const roles = ['boy', 'girl', 'dad', 'mom', 'grandpa', 'grandma'];
 const roleNames = ['男孩', '女孩', '爸爸', '妈妈', '爷爷', '奶奶'];
 
-enum Game { gobang, game2048, match3, flying, sudoku, memory }
+enum Game { gobang, game2048, match3, flying, sudoku, memory, stackMatch }
 
-const gameNames = ['五子棋', '2048', '消消乐', '飞行棋', '数独', '记忆翻牌'];
+const gameNames = ['五子棋', '2048', '消消乐', '飞行棋', '数独', '记忆翻牌', '萌宠叠叠消'];
 
 /// A reproducible PRNG. Its entire state is included in every snapshot.
 class SeededRandom {
@@ -44,8 +44,8 @@ List<int> ints(dynamic value) => List<int>.from(value as List);
 
 class GameConfig {
   final Game game;
-  final int difficulty, pairs, humanColor;
-  final String mode, theme;
+  final int difficulty, pairs, humanColor, level;
+  final String mode, theme, levelVersion;
   final List<String?> players;
   GameConfig({
     required this.game,
@@ -54,6 +54,8 @@ class GameConfig {
     this.humanColor = 1,
     this.mode = 'standard',
     this.theme = 'animals',
+    this.level = 1,
+    this.levelVersion = stackMatchLevelVersion,
     List<String?> players = const ['boy'],
   }) : players = List.unmodifiable(players) {
     final humans = players.whereType<String>().toList();
@@ -70,6 +72,13 @@ class GameConfig {
     }
     if (game == Game.flying && !['standard', 'adventure'].contains(mode)) {
       throw ArgumentError('飞行棋模式无效');
+    }
+    if (game == Game.stackMatch &&
+        (level < 1 ||
+            level > 5 ||
+            levelVersion.isEmpty ||
+            !['standard', 'tutorial'].contains(mode))) {
+      throw ArgumentError('叠叠消关卡配置无效');
     }
     if (game == Game.flying && players.length != 4) {
       throw ArgumentError('航线需要四个座位');
@@ -93,6 +102,11 @@ class GameConfig {
     'mode': mode,
     'theme': theme,
     'players': players,
+    // Existing games retain exactly the same frozen configuration JSON.
+    if (game == Game.stackMatch) ...{
+      'level': level,
+      'levelVersion': levelVersion,
+    },
   };
   factory GameConfig.fromJson(Json j) => GameConfig(
     game: Game.values.byName(j['game']),
@@ -102,6 +116,8 @@ class GameConfig {
     mode: j['mode'],
     theme: j['theme'],
     players: List<String?>.from(j['players']),
+    level: j['level'] as int? ?? 1,
+    levelVersion: j['levelVersion'] as String? ?? 'stack-v1',
   );
 }
 
@@ -207,6 +223,8 @@ class Rules {
         });
       case Game.sudoku:
         d.addAll(createSudoku(c.difficulty, rng));
+      case Game.stackMatch:
+        d.addAll(_createStackMatch(c));
     }
     return RuleState(c, d, rng.state);
   }
@@ -225,6 +243,7 @@ class Rules {
     if (command == 'abandon') {
       d['outcome'] = 'abandoned';
       d['reason'] = 'abandoned';
+      if (s.config.game == Game.stackMatch) d['awaitingRescue'] = false;
       return Transition(
         RuleState(s.config, d, rng.state, s.revision + 1),
         true,
@@ -244,9 +263,18 @@ class Rules {
         accepted = _stepMatch(d, command, args, rng);
       case Game.sudoku:
         accepted = _stepSudoku(d, command, args);
+      case Game.stackMatch:
+        accepted = _stepStackMatch(d, command, args, s, rng);
     }
-    if (!accepted) return Transition(s, false);
-    if (!['tick', 'dismissMilestone'].contains(command)) d['started'] = true;
+    if (!accepted) {
+      return Transition(s, false, d['rejectedEvent'] as String?);
+    }
+    if (!['tick', 'dismissMilestone'].contains(command) &&
+        (s.config.game != Game.stackMatch ||
+            command == 'pick' ||
+            command == 'returnTile')) {
+      d['started'] = true;
+    }
     return Transition(
       RuleState(s.config, d, rng.state, s.revision + 1),
       true,

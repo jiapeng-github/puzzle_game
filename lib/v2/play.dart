@@ -10,6 +10,7 @@ import 'design.dart';
 import 'boards.dart';
 import 'records.dart';
 import 'flight.dart';
+import 'stack_match.dart';
 
 class PlayPage extends StatefulWidget {
   final IslandModel model;
@@ -33,6 +34,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   );
   int selected = -1;
   bool notes = false, leaving = false, restarting = false;
+  bool _stackAnimating = false;
   @override
   void initState() {
     super.initState();
@@ -45,12 +47,16 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     } else {
       widget.model.sound.game(c.state.config.game);
       if (c.state.terminal) widget.model.sound.finish();
-      if (c.paused) widget.model.sound.suspend();
+      if (c.paused || c.awaitingRescue) widget.model.sound.suspend();
     }
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        if (c.paused || c.error != null) _stackAnimating = false;
+      });
+    }
   }
 
   @override
@@ -99,12 +105,11 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     setState(() => restarting = true);
     try {
       if (!c.saved) {
-        await c.pause();
-        if (c.error != null) return;
-        await widget.model.abandon(c.session);
+        await c.abandon();
+        if (!c.saved) return;
       }
       final old = c.state.config;
-      final config = old.game == Game.gobang && c.saved
+      GameConfig? config = old.game == Game.gobang && c.saved
           ? GameConfig(
               game: old.game,
               mode: old.mode,
@@ -113,6 +118,23 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
               players: old.players.reversed.toList(),
             )
           : old;
+      if (old.game == Game.stackMatch) {
+        final progress = await widget.model.store!.stackProgress(
+          old.players.first!,
+        );
+        config =
+            old.mode == 'tutorial' ||
+                progress.isUnlocked(old.difficulty, old.level)
+            ? GameConfig(
+                game: old.game,
+                mode: old.mode,
+                difficulty: old.difficulty,
+                level: old.level,
+                players: old.players,
+              )
+            : await _chooseStackLevel(old, progress);
+      }
+      if (!mounted || config == null) return;
       final session = await widget.model.create(config);
       if (!mounted) return;
       Navigator.pushReplacement(
@@ -166,6 +188,156 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (mounted && resume == true && c.error == null) c.resume();
   }
 
+  Future<void> _stackHelp() async {
+    if (c.busy || c.state.terminal || c.awaitingRescue) return;
+    await c.pause();
+    if (!mounted || c.error != null) return;
+    final resume = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('叠叠消 · 玩法与奖励'),
+        content: const SizedBox(
+          width: 600,
+          child: SingleChildScrollView(
+            child: Text(
+              '点击未被遮挡的牌，放入7格收集槽。同图案自动靠拢，三张相同立即消除。\n\n'
+              '先消除，再判断满槽；清空棋盘、收集槽和暂存区即可通关。\n\n'
+              '撤回3次：恢复上一次取牌、归还、暂存或洗牌；不返还道具、不减少用时。\n'
+              '洗牌3次：只重排棋盘牌面，收集槽和暂存牌保持不变；确认有通关路线才扣次数。满槽时请先撤回或暂存。\n'
+              '暂存1次：将槽内最左侧3张移到暂存区，可逐张点击归还。\n\n'
+              '通关奖励：入门10、标准20、挑战30分；全程不用道具再加10分。'
+              '每关每项奖励只领取一次，先辅助后独立通关可补领独立奖励。教学关不计分。\n\n'
+              '返回大厅会保存进度，道具使用后的成绩列入辅助纪录。',
+            ),
+          ),
+        ),
+        actions: [
+          ToyButton(
+            '知道了，继续',
+            color: sun,
+            onPressed: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
+    );
+    if (mounted && resume == true && c.error == null) await c.resume();
+  }
+
+  Future<GameConfig?> _chooseStackLevel(
+    GameConfig old,
+    StackMatchProgress progress,
+  ) async {
+    if (!mounted) return null;
+    return Navigator.push<GameConfig>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            StackMatchSetupPage(role: old.players.first!, progress: progress),
+      ),
+    );
+  }
+
+  Future<void> _stackNext() async {
+    if (!c.saved || restarting) return;
+    setState(() => restarting = true);
+    try {
+      final old = c.state.config;
+      final progress = await widget.model.store!.stackProgress(
+        old.players.first!,
+      );
+      GameConfig? next;
+      if (c.state.outcome == 'won' &&
+          old.mode != 'tutorial' &&
+          old.level < 5 &&
+          progress.isUnlocked(old.difficulty, old.level + 1)) {
+        next = GameConfig(
+          game: Game.stackMatch,
+          difficulty: old.difficulty,
+          level: old.level + 1,
+          players: old.players,
+        );
+      } else {
+        next = await _chooseStackLevel(old, progress);
+      }
+      if (!mounted || next == null) return;
+      final session = await widget.model.create(next);
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => PlayPage(model: widget.model, session: session),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('暂时无法开始下一关：$e')));
+      }
+    } finally {
+      if (mounted) setState(() => restarting = false);
+    }
+  }
+
+  Future<void> _stackRecords() async {
+    if (!c.saved) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => c.state.config.mode == 'tutorial'
+            ? ProfilePage(
+                model: widget.model,
+                role: c.state.config.players.first!,
+              )
+            : RecordsPage(
+                model: widget.model,
+                initialConfig: c.state.config,
+                initialAssisted: c.state.assisted,
+              ),
+      ),
+    );
+  }
+
+  Widget _stackRescue() => _overlay(
+    '收集槽满了',
+    [
+      Text(
+        '棋盘已隐藏，用时暂停 · 已消除 ${c.state.data['removed']} / ${c.state.data['total']} 张',
+        style: const TextStyle(fontSize: 14),
+      ),
+      const SizedBox(height: 8),
+      const Text('使用救援道具后，本局记为辅助对局。', style: TextStyle(fontSize: 14)),
+    ],
+    footer: [
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          if (stackMatchCanUndo(c.state))
+            ToyButton(
+              '撤回一步',
+              color: sun,
+              onPressed: c.busy ? null : () => c.command('undo'),
+            ),
+          if (stackMatchCanStash(c.state))
+            ToyButton(
+              '移入暂存',
+              color: mint,
+              onPressed: c.busy ? null : () => c.command('stash'),
+            ),
+          ToyButton('保存并回大厅', color: sky, onPressed: c.busy ? null : leave),
+          ToyButton(
+            '结束本局',
+            color: Colors.white,
+            onPressed: c.busy ? null : () => c.command('endRescue'),
+          ),
+        ],
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = c.state, cfg = s.config;
@@ -194,6 +366,10 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                       Game.memory => '记忆翻牌 · ${cfg.pairs}对',
                       Game.match3 => '消消乐 · 50步挑战',
                       Game.sudoku => '数独 · 9×9',
+                      Game.stackMatch =>
+                        cfg.mode == 'tutorial'
+                            ? '萌宠叠叠消 · 新手教学'
+                            : '萌宠叠叠消 · 第${cfg.level}关',
                       _ => gameNames[cfg.game.index],
                     },
               back: leave,
@@ -210,6 +386,16 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(width: 8),
+                if (cfg.game == Game.stackMatch)
+                  ToyIconButton(
+                    color: sky,
+                    tooltip: '玩法与奖励',
+                    onPressed:
+                        s.terminal || c.busy || c.paused || c.awaitingRescue
+                        ? null
+                        : _stackHelp,
+                    icon: Icons.menu_book_rounded,
+                  ),
                 ToyIconButton(
                   color: lilac,
                   tooltip: '暂停',
@@ -217,10 +403,14 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                   icon: Icons.pause_rounded,
                 ),
               ],
-              child: s.terminal
+              child: _stackAnimating && !c.paused && c.error == null
+                  ? _arena()
+                  : s.terminal
                   ? _result()
                   : c.paused
                   ? _pause()
+                  : c.awaitingRescue
+                  ? _stackRescue()
                   : s.data['milestonePending'] == true
                   ? _milestone()
                   : _arena(),
@@ -231,6 +421,18 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   Widget _arena() => LayoutBuilder(
     builder: (context, box) {
       final game = c.state.config.game;
+      if (game == Game.stackMatch) {
+        return StackMatchBoard(
+          c: c,
+          onRules: _stackHelp,
+          onLeave: leave,
+          onAnimating: (active) {
+            if (mounted && _stackAnimating != active) {
+              setState(() => _stackAnimating = active);
+            }
+          },
+        );
+      }
       final compact = box.maxHeight < 440;
       final board = GameBoard(
         controller: c,
@@ -1599,10 +1801,13 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (!c.state.terminal)
+                            if (!c.state.terminal &&
+                                !(compact && c.awaitingRescue && !c.paused))
                               Icon(
                                 c.paused
                                     ? Icons.nightlight_round
+                                    : c.awaitingRescue
+                                    ? Icons.inventory_2_outlined
                                     : Icons.emoji_events_rounded,
                                 size: compact ? 40 : 60,
                                 color: ink,
@@ -1934,6 +2139,14 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   }
 
   Widget _result() {
+    if (c.state.config.game == Game.stackMatch) {
+      return StackMatchResult(
+        c: c,
+        onHome: leave,
+        onNext: _stackNext,
+        onRecords: _stackRecords,
+      );
+    }
     final s = c.state,
         preview = Settlement(
           s,

@@ -1,0 +1,44 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "body": {
+    "width": 1280,
+    "height": 800
+  },
+  "buttons": [
+    {
+      "label": "arrow_back 返回大厅",
+      "x": 32,
+      "y": 15,
+      "width": 134.609375,
+      "height": 42,
+      "visible": true
+    },
+    {
+      "label": "home 返回大厅",
+      "x": 349.796875,
+      "y": 725,
+      "width": 171.453125,
+      "height": 58,
+      "visible": true
+    },
+    {
+      "label": "history 查看纪录",
+      "x": 541.25,
+      "y": 725,
+      "width": 171.453125,
+      "height": 58,
+      "visible": true
+    },
+    {
+      "label": "下一关 arrow_forward",
+      "x": 732.703125,
+      "y": 724,
+      "width": 197.5,
+      "height": 60,
+      "visible": true
+    }
+  ]
+}

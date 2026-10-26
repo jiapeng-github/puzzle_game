@@ -1,0 +1,52 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "body": {
+    "width": 1280,
+    "height": 800
+  },
+  "buttons": [
+    {
+      "label": "返回大厅",
+      "x": 24,
+      "y": 12.5,
+      "width": 121.40625,
+      "height": 44,
+      "visible": true
+    },
+    {
+      "label": "",
+      "x": 1216,
+      "y": 14.5,
+      "width": 40,
+      "height": 40,
+      "visible": true
+    },
+    {
+      "label": "撤回 (3)剩余 3",
+      "x": 950,
+      "y": 468,
+      "width": 306,
+      "height": 46,
+      "visible": true
+    },
+    {
+      "label": "提示 (3)剩余 3",
+      "x": 950,
+      "y": 524,
+      "width": 306,
+      "height": 46,
+      "visible": true
+    },
+    {
+      "label": "暂存 (1)剩余 1",
+      "x": 950,
+      "y": 580,
+      "width": 306,
+      "height": 46,
+      "visible": true
+    }
+  ]
+}

@@ -98,7 +98,17 @@ class Sound {
   }
 
   void home() => _scene('audio/music/home_music.mp3');
-  void game(Game game) => _scene('audio/music/game${game.index + 1}_music.mp3');
+  // Explicit mapping keeps new games from requesting nonexistent audio assets.
+  static const gameTracks = {
+    Game.gobang: 'audio/music/game1_music.mp3',
+    Game.game2048: 'audio/music/game2_music.mp3',
+    Game.match3: 'audio/music/game3_music.mp3',
+    Game.flying: 'audio/music/game4_music.mp3',
+    Game.sudoku: 'audio/music/game5_music.mp3',
+    Game.memory: 'audio/music/game6_music.mp3',
+    Game.stackMatch: 'audio/music/stack_match_music.mp3',
+  };
+  void game(Game game) => _scene(gameTracks[game]!);
   void _scene(String track) {
     if (_disposed) return;
     _track = track;

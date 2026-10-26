@@ -11,7 +11,7 @@ const ink = Color(0xFF24334B),
     sun = Color(0xFFFFD45B),
     mint = Color(0xFF65CDAA),
     lilac = Color(0xFFB49BFA);
-const gameColors = [sky, sun, coral, mint, lilac, Color(0xFFFFAAC8)];
+const gameColors = [sky, sun, coral, mint, lilac, Color(0xFFFFAAC8), sun];
 const gameIcons = [
   Icons.grid_on_rounded,
   Icons.numbers_rounded,
@@ -19,6 +19,7 @@ const gameIcons = [
   Icons.flight_rounded,
   Icons.edit_note_rounded,
   Icons.style_rounded,
+  Icons.layers_rounded,
 ];
 String nameOf(String? id) => id == null ? '电脑伙伴' : roleNames[roles.indexOf(id)];
 String durationLabel(int ms, {bool precise = false}) {

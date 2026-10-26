@@ -39,6 +39,20 @@ class Session {
   );
 }
 
+StackMatchProgress stackProgressFromRecords(
+  Iterable<Json> records,
+  String role,
+) {
+  final completed = <int, Set<int>>{};
+  for (final record in records) {
+    if (record['player'] != role || record['outcome'] != 'won') continue;
+    final config = GameConfig.fromJson(record['config']);
+    if (config.game != Game.stackMatch || config.mode == 'tutorial') continue;
+    (completed[config.difficulty] ??= <int>{}).add(config.level);
+  }
+  return StackMatchProgress(completed);
+}
+
 class GameStore {
   final Database db;
   GameStore(this.db);
@@ -68,11 +82,15 @@ class GameStore {
     final db = await factory.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys=ON'),
-        onCreate: (db, _) => _migrate(db),
+        onCreate: (db, _) async {
+          await _migrate(db);
+          await _migrateLevelRewards(db);
+        },
         onUpgrade: (db, old, _) async {
           if (old < 4) await _migrate(db);
+          if (old < 5) await _migrateLevelRewards(db);
         },
       ),
     );
@@ -142,6 +160,26 @@ class GameStore {
         [DateTime.now().toUtc().toIso8601String()],
       );
     }
+  }
+
+  static Future<void> _migrateLevelRewards(Database db) async {
+    // Keep the original settlement digest for retry/conflict checks, even when
+    // first-clear claims reduce the points actually awarded in the receipt.
+    await db.execute(
+      'ALTER TABLE game_sessions_v2 ADD COLUMN receipt_json TEXT',
+    );
+    await db.execute(
+      "UPDATE game_sessions_v2 SET receipt_json=result_digest WHERE status='settled'",
+    );
+    await db.execute(
+      '''CREATE TABLE level_reward_claims_v2(
+      player_id TEXT NOT NULL REFERENCES family_roles_v2(player_id),
+      game_type TEXT NOT NULL,ruleset_id TEXT NOT NULL,level_version TEXT NOT NULL,
+      difficulty INTEGER NOT NULL,level_id INTEGER NOT NULL,reward_item TEXT NOT NULL,
+      session_id TEXT NOT NULL REFERENCES game_sessions_v2(session_id),
+      points INTEGER NOT NULL CHECK(points BETWEEN 1 AND 60),earned_at_utc TEXT NOT NULL,
+      PRIMARY KEY(player_id,game_type,ruleset_id,level_version,difficulty,level_id,reward_item))''',
+    );
   }
 
   Future<void> save(Session session) async {
@@ -239,13 +277,69 @@ class GameStore {
       final row = rows.single;
       if (row['status'] == 'settled') {
         if (row['result_digest'] != digest) throw StateError('同一对局的结算结果冲突');
-        return jsonDecode(row['result_digest'] as String) as Json;
+        return jsonDecode(
+              (row['receipt_json'] ?? row['result_digest']) as String,
+            )
+            as Json;
       }
       if (row['revision'] != session.state.revision ||
           row['config_json'] != jsonEncode(session.state.config.toJson())) {
         throw StateError('结算版本冲突');
       }
       for (final r in result['results'] as List) {
+        if (session.state.config.game == Game.stackMatch) {
+          final config = session.state.config;
+          final proposed = Map<String, int>.from(r['breakdown'] as Map);
+          final awarded = <String, int>{};
+          final alreadyClaimed = <String>[];
+          r['potentialReward'] = r['reward'];
+          for (final entry in proposed.entries) {
+            final item = switch (entry.key) {
+              '关卡首次通关' => 'base',
+              '首次独立通关' => 'independent',
+              _ => throw StateError('未知关卡奖励项'),
+            };
+            final claimKey = [
+              r['player'],
+              config.game.name,
+              rulesVersion,
+              config.levelVersion,
+              config.difficulty,
+              config.level,
+              item,
+            ];
+            final existing = await tx.query(
+              'level_reward_claims_v2',
+              columns: ['session_id'],
+              where:
+                  'player_id=? AND game_type=? AND ruleset_id=? AND level_version=? AND difficulty=? AND level_id=? AND reward_item=?',
+              whereArgs: claimKey,
+            );
+            if (existing.isNotEmpty) {
+              alreadyClaimed.add(entry.key);
+              continue;
+            }
+            await tx.insert('level_reward_claims_v2', {
+              'player_id': r['player'],
+              'game_type': config.game.name,
+              'ruleset_id': rulesVersion,
+              'level_version': config.levelVersion,
+              'difficulty': config.difficulty,
+              'level_id': config.level,
+              'reward_item': item,
+              'session_id': session.id,
+              'points': entry.value,
+              'earned_at_utc': result['endedAt'],
+            });
+            awarded[entry.key] = entry.value;
+          }
+          r['breakdown'] = awarded;
+          r['reward'] = awarded.values.fold<int>(
+            0,
+            (sum, value) => sum + value,
+          );
+          r['alreadyClaimed'] = alreadyClaimed;
+        }
         await tx.insert('participant_results_v2', {
           'session_id': session.id,
           'seat': r['seat'],
@@ -271,6 +365,7 @@ class GameStore {
         {
           'status': 'settled',
           'result_digest': digest,
+          'receipt_json': jsonEncode(result),
           'ended_at_utc': result['endedAt'],
           'active_duration_ms': result['durationMs'],
         },
@@ -305,6 +400,11 @@ class GameStore {
         )
         .toList();
   }
+
+  // Read committed receipts, never an active or pending terminal snapshot.
+  // records() is deliberately unpaginated, so old clears remain unlocks.
+  Future<StackMatchProgress> stackProgress(String role) async =>
+      stackProgressFromRecords(await records(), role);
 
   Future<List<Json>> familyRanking({String? week}) async {
     final rows = await db.rawQuery(
