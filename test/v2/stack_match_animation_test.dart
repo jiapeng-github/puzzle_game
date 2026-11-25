@@ -96,9 +96,8 @@ void main() {
     expect(tray(id), findsNothing); // No destination duplicate during flight.
     final saved = (await tester.runAsync(h.store.active))!;
     expect(saved[Game.stackMatch]!.state.data['tray'], [id]);
-    await tester.tap(board(h.solution[1]));
     await tester.pump(const Duration(milliseconds: 160));
-    expect(h.c.state.data['moves'], 1); // Rapid taps cannot run a second move.
+    expect(h.c.state.data['moves'], 1);
     expect(tester.getRect(flight).center, isNot(from.center));
     await tester.pump(const Duration(milliseconds: 150));
     expect(flight, findsNothing);
@@ -106,6 +105,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 80));
     expect(tester.takeException(), isNull);
     expect(h.c.state.data['moves'], 1);
+  });
+
+  testWidgets('rapid taps are retained during a flight and saved in order', (
+    tester,
+  ) async {
+    final h = await open(tester);
+    for (final id in h.solution.take(3)) {
+      await tester.tap(board(id));
+      await tester.pump();
+    }
+    await finishIO(tester, h.c);
+    await tester.pump(const Duration(seconds: 1));
+    await finishIO(tester, h.c);
+    expect(h.c.state.data['moves'], 3);
+    var expected = Rules.create(h.c.state.config, 1);
+    for (final id in h.solution.take(3)) {
+      expected = Rules.apply(expected, 'pick', {
+        'id': id,
+      }, revision: expected.revision).state;
+    }
+    expect(h.c.state.data['tray'], expected.data['tray']);
+    final saved = (await tester.runAsync(h.store.active))!;
+    expect(saved[Game.stackMatch]!.state.revision, h.c.state.revision);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

@@ -27,6 +27,8 @@ Manifest 声明 `android:appCategory="game"`，符合 Android 17 对游戏保留
 
 ```sh
 flutter build apk --debug
+# 按 CPU 架构生成较小的独立安装包，常见平板选择 arm64-v8a
+flutter build apk --release --split-per-abi
 # 发布前需自行配置正式签名；当前 Android 工程仍沿用原调试签名配置。
 ```
 
@@ -78,7 +80,7 @@ Android Studio 顶栏启动已验证：`android/build.gradle.kts` 为 `io.flutte
 
 背景音乐使用用户提供的 `bfcmusic-children-happy-music-507310.mp3`，约50.5秒，原音频直接复制为 `assets/audio/music/stack_match_music.mp3` 并循环播放，未裁剪或转码。暂停、后台和满槽救援会暂停音乐，结算先停止音乐再播放结算音效。
 
-大厅向下滚动可找到第七款游戏。提供三档难度各5关及12张牌教学；7格收集槽、三张消除、撤回3次、洗牌3次、暂存1次。满槽时先消除再判断救援，救援期间暂停计时与音乐，返回大厅保存该状态。
+宽屏大厅可直接看到七款游戏，较窄窗口可滚动浏览。提供三档难度各5关及12张牌教学；7格收集槽、三张消除、撤回3次、洗牌3次、暂存1次。满槽时先消除再判断救援，救援期间暂停计时与音乐，返回大厅保存该状态。
 
 新关卡采用 `stack-v2`，每档第1～5关逐步增加牌量、图案种类与同类牌的交错程度：
 

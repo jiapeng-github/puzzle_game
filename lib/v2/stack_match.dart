@@ -26,7 +26,7 @@ class StackMatchSetupPage extends StatefulWidget {
 }
 
 class _StackMatchSetupPageState extends State<StackMatchSetupPage> {
-  int difficulty = 1, level = 1;
+  int difficulty = 0, level = 1;
   @override
   void initState() {
     super.initState();
@@ -573,6 +573,7 @@ class _StackMatchBoardState extends State<StackMatchBoard>
   );
   _PickMotion? _motion;
   bool _moving = false;
+  final List<int> _pendingPicks = [];
   String? _feedback;
   Timer? _feedbackTimer;
 
@@ -593,7 +594,23 @@ class _StackMatchBoardState extends State<StackMatchBoard>
 
   Future<void> _pick(int id, {bool reserve = false}) async {
     final c = widget.c;
-    if (_moving || !c.canInput) return;
+    if (_moving) {
+      if (!reserve &&
+          !c.paused &&
+          !c.state.terminal &&
+          c.error == null &&
+          !c.awaitingRescue &&
+          stackMatchAvailable(c.state).contains(id) &&
+          !_pendingPicks.contains(id)) {
+        _pendingPicks.add(id);
+        // A new tap lands the previous visual immediately. Writes remain
+        // serialized below; the next tap is never lost while saving.
+        _motionClock.stop(canceled: false);
+        _motionClock.value = 1;
+      }
+      return;
+    }
+    if (!c.canInput) return;
     final tiles = c.state.data['tiles'] as List;
     final tile = tiles.firstWhere((t) => t['id'] == id) as Map;
     final root = _rootKey.currentContext?.findRenderObject() as RenderBox?;
@@ -625,6 +642,7 @@ class _StackMatchBoardState extends State<StackMatchBoard>
         .toSet();
     final matched = matches.length == 3;
     final animate =
+        _pendingPicks.isEmpty &&
         from != null &&
         to != null &&
         !c.model.reducedMotion &&
@@ -668,6 +686,15 @@ class _StackMatchBoardState extends State<StackMatchBoard>
           _moving = false;
         });
         widget.onAnimating?.call(false);
+        if (c.canInput && _pendingPicks.isNotEmpty) {
+          final available = stackMatchAvailable(c.state);
+          _pendingPicks.removeWhere((id) => !available.contains(id));
+          if (_pendingPicks.isNotEmpty) {
+            unawaited(_pick(_pendingPicks.removeAt(0)));
+          }
+        } else {
+          _pendingPicks.clear();
+        }
       }
     }
   }
@@ -751,7 +778,13 @@ class _StackMatchBoardState extends State<StackMatchBoard>
                                   remaining: remaining,
                                   width: (d['width'] as num).toDouble(),
                                   height: (d['height'] as num).toDouble(),
-                                  canInput: c.canInput && !_moving,
+                                  canInput:
+                                      c.canInput ||
+                                      (_moving &&
+                                          !c.paused &&
+                                          !c.state.terminal &&
+                                          !c.awaitingRescue &&
+                                          c.error == null),
                                   tileKeys: _tileKeys,
                                   reducedMotion: c.model.reducedMotion,
                                   onTap: (id) {
@@ -1656,10 +1689,14 @@ class _EmptySlot extends StatelessWidget {
 
 class StackMatchResult extends StatelessWidget {
   final PlayController c;
+  final bool preparing;
+  final String? nextError;
   final Future<void> Function() onHome, onNext, onRecords;
   const StackMatchResult({
     super.key,
     required this.c,
+    this.preparing = false,
+    this.nextError,
     required this.onHome,
     required this.onNext,
     required this.onRecords,
@@ -1859,10 +1896,56 @@ class StackMatchResult extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  if (nextError != null) ...[
+                    Text(
+                      '$nextError\n本关通关记录已保存，可重试或返回大厅继续对局。',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFFB43D24)),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   if (c.error != null) ...[
                     ToyButton('重新保存', onPressed: c.busy ? null : c.settle),
                     const SizedBox(height: 10),
                   ],
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: compact ? 52 : 64,
+                        child: ElevatedButton.icon(
+                          key: const ValueKey('stack-next-primary'),
+                          onPressed: c.saved && !preparing ? onNext : null,
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 28,
+                          ),
+                          label: Text(
+                            preparing
+                                ? '正在准备…'
+                                : won && !tutorial && s.config.level < 5
+                                ? '下一关'
+                                : '选择关卡',
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: coral,
+                            foregroundColor: ink,
+                            textStyle: const TextStyle(
+                              fontSize: 23,
+                              fontWeight: FontWeight.w900,
+                            ),
+                            elevation: 4,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                              side: const BorderSide(color: ink, width: 3),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -1871,26 +1954,16 @@ class StackMatchResult extends StatelessWidget {
                           '返回大厅',
                           color: Colors.white,
                           icon: Icons.home_outlined,
-                          onPressed: c.saved ? onHome : null,
+                          onPressed: c.saved && !preparing ? onHome : null,
                         ),
                       ),
                       const SizedBox(width: 10),
                       Flexible(
                         child: ToyButton(
                           '查看纪录',
-                          color: sky,
+                          color: Colors.white,
                           icon: Icons.history_rounded,
-                          onPressed: c.saved ? onRecords : null,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: ToyButton(
-                          won && !tutorial && s.config.level < 5
-                              ? '下一关'
-                              : '选择关卡',
-                          icon: Icons.arrow_forward_rounded,
-                          onPressed: c.saved ? onNext : null,
+                          onPressed: c.saved && !preparing ? onRecords : null,
                         ),
                       ),
                     ],

@@ -14,7 +14,7 @@ const ink = Color(0xFF24334B),
 const gameColors = [sky, sun, coral, mint, lilac, Color(0xFFFFAAC8), sun];
 const gameIcons = [
   Icons.grid_on_rounded,
-  Icons.numbers_rounded,
+  Icons.grid_4x4_rounded,
   Icons.local_florist_rounded,
   Icons.flight_rounded,
   Icons.edit_note_rounded,
@@ -574,10 +574,18 @@ class ToyIconButton extends StatelessWidget {
     padding: const EdgeInsets.only(left: 10),
     child: Tooltip(
       message: tooltip,
+      excludeFromSemantics: true,
       child: SizedBox(
         width: 48,
         height: 48,
-        child: ToyButton('', icon: icon, color: color, onPressed: onPressed),
+        child: Semantics(
+          label: tooltip,
+          button: true,
+          enabled: onPressed != null,
+          onTap: onPressed,
+          excludeSemantics: true,
+          child: ToyButton('', icon: icon, color: color, onPressed: onPressed),
+        ),
       ),
     ),
   );

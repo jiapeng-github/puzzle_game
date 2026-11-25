@@ -252,6 +252,8 @@ void main() {
           1,
         ),
       );
+      await tester.tap(find.byKey(const ValueKey('stack-tier-1')));
+      await tester.pump();
       expect(find.textContaining('第3关 ·'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('stack-level-5')));
       await tester.pump();

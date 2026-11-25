@@ -54,6 +54,13 @@ class RecordsPage extends StatefulWidget {
 }
 
 class _RecordsPageState extends State<RecordsPage> {
+  final rankScroll = ScrollController();
+  @override
+  void dispose() {
+    rankScroll.dispose();
+    super.dispose();
+  }
+
   int tab = 0, difficulty = 1, pairs = 8, humans = 1, level = 1;
   Game game = Game.sudoku;
   bool assisted = false;
@@ -263,105 +270,118 @@ class _RecordsPageState extends State<RecordsPage> {
                     ),
                   ),
                   Expanded(
-                    child: ListView.separated(
-                      itemCount: rows.length,
-                      separatorBuilder: (_, i) => const SizedBox(height: 10),
-                      itemBuilder: (context, i) {
-                        final r = rows[i], id = r['player'] as String;
-                        return ToyCard(
-                          radius: 14,
-                          shadow: false,
-                          color: id == widget.model.role
-                              ? sun.withValues(alpha: .28)
-                              : const Color(0xFFF7F9FF),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          child: InkWell(
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    ProfilePage(model: widget.model, role: id),
+                    child: Scrollbar(
+                      controller: rankScroll,
+                      thumbVisibility: true,
+                      child: ListView.separated(
+                        controller: rankScroll,
+                        padding: const EdgeInsets.only(right: 8),
+                        itemCount: rows.length,
+                        separatorBuilder: (_, i) => const SizedBox(height: 6),
+                        itemBuilder: (context, i) {
+                          final r = rows[i], id = r['player'] as String;
+                          return ToyCard(
+                            radius: 14,
+                            shadow: false,
+                            color: id == widget.model.role
+                                ? sun.withValues(alpha: .28)
+                                : const Color(0xFFF7F9FF),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            child: InkWell(
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ProfilePage(
+                                    model: widget.model,
+                                    role: id,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 54,
+                                    child: CircleAvatar(
+                                      radius: 19,
+                                      backgroundColor: r['rank'] == 1
+                                          ? sun
+                                          : const Color(0xFFE7EEFF),
+                                      child: Text(
+                                        r['rank'] == null
+                                            ? '—'
+                                            : '${r['rank']}',
+                                        style: const TextStyle(
+                                          color: ink,
+                                          fontFamily: 'Rubik',
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  ExcludeSemantics(
+                                    child: FamilyPortrait(id, size: 48),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      nameOf(id),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                    ),
+                                  ),
+                                  if (tab != 2 &&
+                                      MediaQuery.sizeOf(context).width >
+                                          1000) ...[
+                                    Tag(
+                                      '本周 +${tab == 0 ? r['points'] : widget.model.weekly.firstWhere((v) => v['player'] == id)['points']}',
+                                      color: mint.withValues(alpha: .2),
+                                    ),
+                                    const SizedBox(width: 24),
+                                    SizedBox(
+                                      width: 120,
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: LinearProgressIndicator(
+                                          value:
+                                              (rows.first['points'] as int) == 0
+                                              ? 0
+                                              : (r['points'] as int) /
+                                                    (rows.first['points']
+                                                        as int),
+                                          minHeight: 10,
+                                          color: id == widget.model.role
+                                              ? coral
+                                              : mint,
+                                          backgroundColor: cream,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 24),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      tab == 2
+                                          ? performance(game, r)
+                                          : '${r['points']}分',
+                                      textAlign: TextAlign.end,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 17,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.chevron_right),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 54,
-                                  child: CircleAvatar(
-                                    radius: 19,
-                                    backgroundColor: r['rank'] == 1
-                                        ? sun
-                                        : const Color(0xFFE7EEFF),
-                                    child: Text(
-                                      r['rank'] == null ? '—' : '${r['rank']}',
-                                      style: const TextStyle(
-                                        color: ink,
-                                        fontFamily: 'Rubik',
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                FamilyPortrait(id, size: 48),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    nameOf(id),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                ),
-                                if (tab != 2 &&
-                                    MediaQuery.sizeOf(context).width >
-                                        1000) ...[
-                                  Tag(
-                                    '本周 +${tab == 0 ? r['points'] : widget.model.weekly.firstWhere((v) => v['player'] == id)['points']}',
-                                    color: mint.withValues(alpha: .2),
-                                  ),
-                                  const SizedBox(width: 24),
-                                  SizedBox(
-                                    width: 120,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: LinearProgressIndicator(
-                                        value:
-                                            (rows.first['points'] as int) == 0
-                                            ? 0
-                                            : (r['points'] as int) /
-                                                  (rows.first['points'] as int),
-                                        minHeight: 10,
-                                        color: id == widget.model.role
-                                            ? coral
-                                            : mint,
-                                        backgroundColor: cream,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 24),
-                                ],
-                                Flexible(
-                                  child: Text(
-                                    tab == 2
-                                        ? performance(game, r)
-                                        : '${r['points']}分',
-                                    textAlign: TextAlign.end,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 17,
-                                    ),
-                                  ),
-                                ),
-                                const Icon(Icons.chevron_right),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ],
@@ -420,7 +440,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     children: [
                       Row(
                         children: [
-                          FamilyPortrait(widget.role, size: 64),
+                          ExcludeSemantics(
+                            child: FamilyPortrait(widget.role, size: 64),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(

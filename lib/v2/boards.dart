@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 import 'package:puzzle_rules/puzzle_rules.dart';
 import 'controller.dart';
 import 'design.dart';
@@ -57,6 +58,7 @@ class _GameBoardState extends State<GameBoard> {
     if (game == Game.gobang) {
       board = LayoutBuilder(
         builder: (context, box) => GestureDetector(
+          excludeFromSemantics: true,
           onTapUp: (event) {
             if (!c.canInput) return;
             final side = math.min(box.maxWidth, box.maxHeight),
@@ -68,7 +70,12 @@ class _GameBoardState extends State<GameBoard> {
           },
           child: CustomPaint(
             size: Size.square(math.min(box.maxWidth, box.maxHeight)),
-            painter: GobangPainter(d),
+            painter: GobangPainter(
+              d,
+              onPlace: c.canInput
+                  ? (i) => c.command('place', {'index': i, 'color': d['turn']})
+                  : null,
+            ),
           ),
         ),
       );
@@ -255,15 +262,15 @@ class _GameBoardState extends State<GameBoard> {
                 if (MediaQuery.sizeOf(context).height > 500)
                   Text(
                     const {
-                          2: 'SEEDS',
-                          4: 'SPROUT',
-                          8: 'BLOOM',
-                          16: 'BRANCH',
-                          32: 'FOREST',
-                          64: 'ISLAND',
-                          128: 'KINGDOM',
+                          2: '种子',
+                          4: '嫩芽',
+                          8: '花朵',
+                          16: '枝叶',
+                          32: '森林',
+                          64: '小岛',
+                          128: '王国',
                         }[value] ??
-                        'DREAM',
+                        '梦境',
                     style: const TextStyle(
                       fontSize: 8,
                       letterSpacing: 1,
@@ -487,7 +494,7 @@ class _GameBoardState extends State<GameBoard> {
     return Semantics(
       label: g == Game.game2048
           ? '${value == 0 ? '空' : value}'
-          : '水果${value % 6 + 1}${value >= 6 ? ' 炸弹' : ''}',
+          : '第${i ~/ 8 + 1}行第${i % 8 + 1}列，${const ['草莓', '橙子', '柠檬', '葡萄', '桃子', '猕猴桃'][value % 6]}${value >= 6 ? ' 炸弹' : ''}',
       button: g == Game.match3,
       child: InkWell(
         onTap: () => tile(i),
@@ -524,7 +531,40 @@ class _GameBoardState extends State<GameBoard> {
 
 class GobangPainter extends CustomPainter {
   final Json d;
-  GobangPainter(this.d);
+  final ValueChanged<int>? onPlace;
+  GobangPainter(this.d, {this.onPlace});
+
+  @override
+  SemanticsBuilderCallback get semanticsBuilder => (size) {
+    final step = (math.min(size.width, size.height) - 32) / 14;
+    final board = d['board'] as List;
+    return List.generate(225, (i) {
+      final row = i ~/ 15, col = i % 15;
+      final stone = board[i];
+      return CustomPainterSemantics(
+        key: ValueKey(i),
+        rect: Rect.fromCenter(
+          center: Offset(16 + col * step, 16 + row * step),
+          width: step,
+          height: step,
+        ),
+        properties: SemanticsProperties(
+          textDirection: TextDirection.ltr,
+          label:
+              '第${row + 1}行第${col + 1}列，${stone == 0
+                  ? '空位'
+                  : stone == 1
+                  ? '黑子'
+                  : '白子'}',
+          onTap: stone == 0 && onPlace != null ? () => onPlace!(i) : null,
+        ),
+      );
+    });
+  };
+  @override
+  bool shouldRebuildSemantics(GobangPainter oldDelegate) =>
+      oldDelegate.d != d || (oldDelegate.onPlace == null) != (onPlace == null);
+
   @override
   void paint(Canvas canvas, Size size) {
     final side = math.min(size.width, size.height),

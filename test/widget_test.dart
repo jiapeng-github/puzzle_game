@@ -10,10 +10,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   sqfliteFfiInit();
-  testWidgets('landscape home keeps seven games accessible with scrolling', (
+  testWidgets('wide tablet shows all seven games before scrolling', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.physicalSize = const Size(1280, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -43,15 +43,9 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('趣玩小岛'), findsOneWidget);
-    for (final name in gameNames.take(6)) {
+    for (final name in gameNames) {
       expect(find.text(name), findsOneWidget);
     }
-    await tester.scrollUntilVisible(
-      find.text('开始叠叠消'),
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
     expect(find.text('开始叠叠消').hitTestable(), findsOneWidget);
     await tester.tap(find.text('开始叠叠消'));
     // The lobby's loading bar keeps animating beneath the setup dialog.
@@ -63,15 +57,16 @@ void main() {
     expect(find.byType(PlayPage), findsOneWidget);
     final started = (await tester.runAsync(store.active))![Game.stackMatch]!;
     expect(started.state.config.level, 1);
+    expect(started.state.config.difficulty, 0);
     await tester.tap(find.text('返回大厅'));
-    await waitFor(find.text('继续对局'));
+    await waitFor(find.text('继续萌宠叠叠消'));
     await tester.scrollUntilVisible(
-      find.text('继续对局'),
+      find.text('继续萌宠叠叠消'),
       220,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('继续对局'));
+    await tester.tap(find.text('继续萌宠叠叠消'));
     await waitFor(find.byType(PlayPage));
     expect(find.byType(PlayPage), findsOneWidget);
     expect(find.text('休息一下'), findsNothing);
@@ -221,7 +216,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
-  for (final size in [const Size(1280, 800), const Size(960, 432)]) {
+  for (final size in [const Size(1280, 740), const Size(960, 432)]) {
     testWidgets('memory setup all previews and rewards visible at $size', (
       tester,
     ) async {

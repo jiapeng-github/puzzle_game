@@ -35,6 +35,7 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
   int selected = -1;
   bool notes = false, leaving = false, restarting = false;
   bool _stackAnimating = false;
+  String? _stackNextError;
   @override
   void initState() {
     super.initState();
@@ -240,7 +241,11 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
 
   Future<void> _stackNext() async {
     if (!c.saved || restarting) return;
-    setState(() => restarting = true);
+    setState(() {
+      restarting = true;
+      _stackNextError = null;
+    });
+    var step = '读取关卡进度';
     try {
       final old = c.state.config;
       final progress = await widget.model.store!.stackProgress(
@@ -258,22 +263,24 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
           players: old.players,
         );
       } else {
+        step = '选择关卡';
         next = await _chooseStackLevel(old, progress);
       }
       if (!mounted || next == null) return;
+      step = '准备第${next.level}关';
       final session = await widget.model.create(next);
       if (!mounted) return;
+      step = '打开第${next.level}关';
       Navigator.pushReplacement(
         context,
         MaterialPageRoute<void>(
           builder: (_) => PlayPage(model: widget.model, session: session),
         ),
       );
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('Stack match next level failed ($step): $e\n$stack');
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('暂时无法开始下一关：$e')));
+        setState(() => _stackNextError = '$step失败：$e');
       }
     } finally {
       if (mounted) setState(() => restarting = false);
@@ -2142,6 +2149,8 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
     if (c.state.config.game == Game.stackMatch) {
       return StackMatchResult(
         c: c,
+        preparing: restarting,
+        nextError: _stackNextError,
         onHome: leave,
         onNext: _stackNext,
         onRecords: _stackRecords,

@@ -86,6 +86,13 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final gamesScroll = ScrollController();
+  @override
+  void dispose() {
+    gamesScroll.dispose();
+    super.dispose();
+  }
+
   bool opening = false;
   IslandModel get m => widget.model;
   @override
@@ -110,7 +117,7 @@ class _HomePageState extends State<HomePage> {
             if (!await confirmAction(
               context,
               '放弃这局，重新开始？',
-              '当前进度将被替换，本局家庭积分为0。想稍后继续，请选择继续对局。',
+              '新开将替换当前存档，本局积分为 0。',
               confirm: '放弃并重开',
               cancel: '保留旧局',
             )) {
@@ -211,7 +218,7 @@ class _HomePageState extends State<HomePage> {
         onPressed: opening ? null : () => chooseRole(context, m),
         child: Row(
           children: [
-            FamilyPortrait(m.role, size: 42),
+            ExcludeSemantics(child: FamilyPortrait(m.role, size: 42)),
             const SizedBox(width: 6),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,134 +268,168 @@ class _HomePageState extends State<HomePage> {
           child: LayoutBuilder(
             builder: (context, box) {
               final short = box.maxHeight < 450;
-              return GridView.builder(
-                padding: const EdgeInsets.fromLTRB(3, 3, 3, 8),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisExtent: short ? 220 : (box.maxHeight - 30) / 2,
-                  crossAxisSpacing: 24,
-                  mainAxisSpacing: 20,
-                ),
-                itemCount: Game.values.length,
-                itemBuilder: (context, i) {
-                  final game = [
-                        Game.game2048,
-                        Game.gobang,
-                        Game.match3,
-                        Game.flying,
-                        Game.sudoku,
-                        Game.memory,
-                        Game.stackMatch,
-                      ][i],
-                      save = m.saves[game];
-                  final g = game.index;
-                  const labels = [
-                    '双人 / 人机对战',
-                    '经典4×4',
-                    '50步·2000分',
-                    '1–4人欢乐同玩',
-                    '三档难度',
-                    '主题配对',
-                    '叠牌三消 · 15关',
-                  ];
-                  const colors = [mint, coral, sky, sun, lilac, mint, sun];
-                  const buttons = [
-                    '开始对弈',
-                    '开始挑战',
-                    '进入挑战',
-                    '起飞对战',
-                    '开启解题',
-                    '翻牌挑战',
-                    '开始叠叠消',
-                  ];
-                  return ToyCard(
-                    color: Colors.white,
-                    radius: 24,
-                    borderWidth: 4,
-                    depth: 8,
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                gameNames[g],
-                                style: const TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            Tag(
-                              labels[g],
-                              color: colors[g].withValues(alpha: .28),
-                            ),
-                          ],
-                        ),
-                        const Spacer(),
-                        if (save != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              '有存档 · ${nameOf(save.state.config.players.first)} · ${durationLabel(save.durationMs)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        Container(
-                          height: short ? 76 : 96,
-                          decoration: BoxDecoration(
-                            color: colors[g].withValues(alpha: .17),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: ink, width: 2),
-                          ),
-                          child: save != null && game == Game.game2048
-                              ? _Resume2048(save: save)
-                              : Center(
-                                  child: SizedBox(
-                                    width: g == 2 || g == 3 || g == 0
-                                        ? 280
-                                        : 180,
-                                    height: 95,
-                                    child: GameThumbnail(g),
+              final columns = box.maxWidth >= 1180
+                  ? 4
+                  : box.maxWidth >= 930
+                  ? 3
+                  : box.maxWidth >= 620
+                  ? 2
+                  : 1;
+              return Scrollbar(
+                controller: gamesScroll,
+                thumbVisibility: true,
+                child: GridView.builder(
+                  controller: gamesScroll,
+                  padding: const EdgeInsets.fromLTRB(3, 3, 3, 8),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisExtent:
+                        ((box.maxHeight - 36) / 2).clamp(
+                          short ? 234.0 : 258.0,
+                          360.0,
+                        ) +
+                        (MediaQuery.textScalerOf(context).scale(24) - 24).clamp(
+                              0.0,
+                              80.0,
+                            ) *
+                            3,
+                    crossAxisSpacing: 24,
+                    mainAxisSpacing: 20,
+                  ),
+                  itemCount: Game.values.length,
+                  itemBuilder: (context, i) {
+                    final game = [
+                          Game.game2048,
+                          Game.gobang,
+                          Game.match3,
+                          Game.flying,
+                          Game.sudoku,
+                          Game.memory,
+                          Game.stackMatch,
+                        ][i],
+                        save = m.saves[game];
+                    final g = game.index;
+                    const labels = [
+                      '双人 / 人机对战',
+                      '经典4×4',
+                      '50步·2000分',
+                      '1–4人欢乐同玩',
+                      '三档难度',
+                      '主题配对',
+                      '叠牌三消 · 15关',
+                    ];
+                    const colors = [mint, coral, sky, sun, lilac, mint, sun];
+                    const buttons = [
+                      '开始对弈',
+                      '开始挑战',
+                      '进入挑战',
+                      '起飞对战',
+                      '开启解题',
+                      '翻牌挑战',
+                      '开始叠叠消',
+                    ];
+                    return ToyCard(
+                      color: Colors.white,
+                      radius: 24,
+                      borderWidth: 4,
+                      depth: 8,
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  gameNames[g],
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                        ),
-                        const Spacer(),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ToyButton(
-                                save == null
-                                    ? buttons[g]
-                                    : save.state.terminal
-                                    ? '保存结果'
-                                    : '继续对局',
-                                icon: gameIcons[g],
-                                color: colors[g],
-                                onPressed: opening
-                                    ? null
-                                    : () => launch(game, resume: save != null),
                               ),
-                            ),
-                            if (save != null && !save.state.terminal) ...[
-                              const SizedBox(width: 8),
-                              ToyButton(
-                                '新开一局',
-                                color: Colors.white,
-                                onPressed: opening ? null : () => launch(game),
+                              Tag(
+                                labels[g],
+                                color: colors[g].withValues(alpha: .28),
                               ),
                             ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                          ),
+                          const SizedBox(height: 6),
+                          if (save != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                '有存档 · ${nameOf(save.state.config.players.first)} · ${durationLabel(save.durationMs)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: colors[g].withValues(alpha: .17),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: ink, width: 2),
+                              ),
+                              child: save != null && game == Game.game2048
+                                  ? LayoutBuilder(
+                                      builder: (_, preview) => FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: SizedBox(
+                                          width: preview.maxWidth,
+                                          height: 88,
+                                          child: _Resume2048(save: save),
+                                        ),
+                                      ),
+                                    )
+                                  : Center(
+                                      child: SizedBox(
+                                        width: g == 2 || g == 3 || g == 0
+                                            ? 280
+                                            : 180,
+                                        height: 95,
+                                        child: GameThumbnail(g),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ToyButton(
+                                  save == null
+                                      ? buttons[g]
+                                      : save.state.terminal
+                                      ? '保存结果'
+                                      : '继续${gameNames[g]}',
+                                  icon: gameIcons[g],
+                                  color: colors[g],
+                                  onPressed: opening
+                                      ? null
+                                      : () =>
+                                            launch(game, resume: save != null),
+                                ),
+                              ),
+                              if (save != null && !save.state.terminal) ...[
+                                const SizedBox(width: 8),
+                                ToyButton(
+                                  '新开一局',
+                                  color: Colors.white,
+                                  onPressed: opening
+                                      ? null
+                                      : () => launch(game),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               );
             },
           ),
@@ -427,7 +468,9 @@ Future<void> chooseRole(BuildContext context, IslandModel model) async {
                               : Colors.white,
                           child: Row(
                             children: [
-                              FamilyPortrait(role, size: 64),
+                              ExcludeSemantics(
+                                child: FamilyPortrait(role, size: 64),
+                              ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -469,7 +512,7 @@ Future<void> chooseRole(BuildContext context, IslandModel model) async {
           Row(
             children: [
               ToyButton(
-                '返回大厅',
+                '取消',
                 color: Colors.white,
                 onPressed: () => Navigator.pop(ctx),
               ),
