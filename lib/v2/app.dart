@@ -379,7 +379,12 @@ class _HomePageState extends State<HomePage> {
                                         fit: BoxFit.scaleDown,
                                         child: SizedBox(
                                           width: preview.maxWidth,
-                                          height: 88,
+                                          height:
+                                              88 *
+                                              MediaQuery.textScalerOf(
+                                                context,
+                                              ).scale(14) /
+                                              14,
                                           child: _Resume2048(save: save),
                                         ),
                                       ),
@@ -399,19 +404,28 @@ class _HomePageState extends State<HomePage> {
                           Row(
                             children: [
                               Expanded(
-                                child: ToyButton(
-                                  save == null
-                                      ? buttons[g]
-                                      : save.state.terminal
-                                      ? '保存结果'
-                                      : '继续${gameNames[g]}',
-                                  icon: gameIcons[g],
-                                  color: colors[g],
-                                  onPressed: opening
-                                      ? null
-                                      : () =>
-                                            launch(game, resume: save != null),
-                                ),
+                                child: save != null && !save.state.terminal
+                                    ? _HomeResumeButton(
+                                        key: ValueKey(
+                                          'home-${game.name}-resume',
+                                        ),
+                                        game: game,
+                                        color: colors[g],
+                                        onPressed: opening
+                                            ? null
+                                            : () => launch(game, resume: true),
+                                      )
+                                    : ToyButton(
+                                        save == null ? buttons[g] : '保存结果',
+                                        icon: gameIcons[g],
+                                        color: colors[g],
+                                        onPressed: opening
+                                            ? null
+                                            : () => launch(
+                                                game,
+                                                resume: save != null,
+                                              ),
+                                      ),
                               ),
                               if (save != null && !save.state.terminal) ...[
                                 const SizedBox(width: 8),
@@ -437,6 +451,73 @@ class _HomePageState extends State<HomePage> {
         if (opening) const LinearProgressIndicator(minHeight: 3),
       ],
     ),
+  );
+}
+
+class _HomeResumeButton extends StatelessWidget {
+  final Game game;
+  final Color color;
+  final VoidCallback? onPressed;
+
+  const _HomeResumeButton({
+    super.key,
+    required this.game,
+    required this.color,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final fullLabel = '继续${gameNames[game.index]}';
+      final labels = [
+        fullLabel,
+        if (game == Game.stackMatch) '继续叠叠消',
+        '继续对局',
+        '继续',
+      ];
+      final painter = TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      );
+      double widthOf(String text) {
+        painter.text = TextSpan(
+          text: text,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        );
+        painter.layout();
+        return painter.width;
+      }
+
+      // Preserve the user's font size. Shorten the wording before a single
+      // trailing character can wrap in the four-column tablet layout.
+      const padding = 32.0, iconWidth = 28.0, breathingRoom = 4.0;
+      final label = labels.firstWhere(
+        (text) =>
+            widthOf(text) + padding + iconWidth + breathingRoom <= box.maxWidth,
+        orElse: () => labels.last,
+      );
+      final showIcon =
+          widthOf(label) + padding + iconWidth + breathingRoom <= box.maxWidth;
+      painter.dispose();
+      return Semantics(
+        container: true,
+        button: true,
+        enabled: onPressed != null,
+        label: fullLabel,
+        onTap: onPressed,
+        excludeSemantics: true,
+        child: ToyButton(
+          label,
+          icon: showIcon ? gameIcons[game.index] : null,
+          color: color,
+          onPressed: onPressed,
+        ),
+      );
+    },
   );
 }
 
@@ -1777,8 +1858,8 @@ class _SetupDialogState extends State<SetupDialog> {
                               const SizedBox(height: 6),
                               Text(
                                 item.$1 == 'adventure'
-                                    ? '护盾抵挡一次伤害，陨石让飞机退后3格'
-                                    : '48格环岛航线，安全格保护飞机',
+                                    ? '1号位先手 · 护盾抵挡伤害，陨石退后3格'
+                                    : '随机先手 · 48格环岛航线，安全格保护飞机',
                                 style: const TextStyle(fontSize: 11),
                               ),
                             ],

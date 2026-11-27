@@ -1327,7 +1327,12 @@ class _PlayPageState extends State<PlayPage> with WidgetsBindingObserver {
         Row(
           children: [
             Expanded(
-              child: metric('当前最高数字', '${d['highest']}', ink, Icons.numbers),
+              child: metric(
+                '当前最高数字',
+                '${d['highest']}',
+                ink,
+                Icons.auto_awesome_rounded,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(

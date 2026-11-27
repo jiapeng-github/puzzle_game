@@ -14,7 +14,7 @@ const ink = Color(0xFF24334B),
 const gameColors = [sky, sun, coral, mint, lilac, Color(0xFFFFAAC8), sun];
 const gameIcons = [
   Icons.grid_on_rounded,
-  Icons.grid_4x4_rounded,
+  Icons.filter_2_rounded,
   Icons.local_florist_rounded,
   Icons.flight_rounded,
   Icons.edit_note_rounded,

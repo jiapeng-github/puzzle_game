@@ -116,9 +116,80 @@ class _RecordsPageState extends State<RecordsPage> {
           selected: v == selected,
           onSelected: (_) => setState(() => change(v)),
           selectedColor: sun,
+          visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+          labelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
     ],
   );
+  Widget ruleFilters(List<String> levelVersions) => Row(
+    children: [
+      if (game == Game.gobang) ...[
+        options(
+          ['ai', 'local'],
+          mode,
+          (v) => v == 'ai' ? '人机' : '双人',
+          (v) => mode = v,
+        ),
+        const SizedBox(width: 8),
+      ],
+      if (game == Game.sudoku ||
+          game == Game.stackMatch ||
+          (game == Game.gobang && mode == 'ai'))
+        options(
+          [0, 1, 2],
+          difficulty,
+          (v) => game == Game.stackMatch
+              ? ['入门', '标准', '挑战'][v]
+              : ['入门', '进阶', '挑战'][v],
+          (v) => difficulty = v,
+        ),
+      if (game == Game.memory)
+        options([6, 8, 12], pairs, (v) => '$v对', (v) => pairs = v),
+      if (game == Game.stackMatch) ...[
+        const SizedBox(width: 8),
+        options([1, 2, 3, 4, 5], level, (v) => '第$v关', (v) => level = v),
+        if (levelVersions.length > 1) ...[
+          const SizedBox(width: 8),
+          options(
+            levelVersions,
+            levelVersion,
+            (v) => v,
+            (v) => levelVersion = v,
+          ),
+        ],
+      ],
+      if (game == Game.flying) ...[
+        options(
+          ['standard', 'adventure'],
+          flightMode,
+          (v) => v == 'adventure' ? '冒险模式' : '经典模式',
+          (v) => flightMode = v,
+        ),
+        const SizedBox(width: 8),
+        options([1, 2, 3, 4], humans, (v) => '$v位真人', (v) => humans = v),
+      ],
+      if ([
+        Game.gobang,
+        Game.match3,
+        Game.sudoku,
+        Game.stackMatch,
+      ].contains(game)) ...[
+        const SizedBox(width: 8),
+        options(
+          [false, true],
+          assisted,
+          (v) => v ? '辅助对局' : '独立完成',
+          (v) => assisted = v,
+        ),
+      ],
+      const SizedBox(width: 8),
+      const Tag('新版规则', color: mint),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final levelVersions = <String>{
@@ -145,268 +216,266 @@ class _RecordsPageState extends State<RecordsPage> {
         ),
       ],
       back: () => Navigator.pop(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (tab == 2) ...[
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: options(Game.values, game, (v) => gameNames[v.index], (v) {
-                game = v;
-                assisted = false;
-              }),
-            ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  if (game == Game.gobang) ...[
-                    options(
-                      ['ai', 'local'],
-                      mode,
-                      (v) => v == 'ai' ? '人机' : '双人',
-                      (v) => mode = v,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final compact = box.maxHeight < 620;
+          final short = box.maxHeight < 360;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (tab == 2) ...[
+                if (!short)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: options(
+                      Game.values,
+                      game,
+                      (v) => gameNames[v.index],
+                      (v) {
+                        game = v;
+                        assisted = false;
+                      },
                     ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (game == Game.sudoku ||
-                      game == Game.stackMatch ||
-                      (game == Game.gobang && mode == 'ai'))
-                    options(
-                      [0, 1, 2],
-                      difficulty,
-                      (v) => game == Game.stackMatch
-                          ? ['入门', '标准', '挑战'][v]
-                          : ['入门', '进阶', '挑战'][v],
-                      (v) => difficulty = v,
-                    ),
-                  if (game == Game.memory)
-                    options([6, 8, 12], pairs, (v) => '$v对', (v) => pairs = v),
-                  if (game == Game.stackMatch) ...[
-                    const SizedBox(width: 8),
-                    options(
-                      [1, 2, 3, 4, 5],
-                      level,
-                      (v) => '第$v关',
-                      (v) => level = v,
-                    ),
-                    if (levelVersions.length > 1) ...[
-                      const SizedBox(width: 8),
-                      options(
-                        levelVersions,
-                        levelVersion,
-                        (v) => v,
-                        (v) => levelVersion = v,
-                      ),
-                    ],
-                  ],
-                  if (game == Game.flying) ...[
-                    options(
-                      ['standard', 'adventure'],
-                      flightMode,
-                      (v) => v == 'adventure' ? '冒险模式' : '经典模式',
-                      (v) => flightMode = v,
-                    ),
-                    const SizedBox(width: 8),
-                    options(
-                      [1, 2, 3, 4],
-                      humans,
-                      (v) => '$v位真人',
-                      (v) => humans = v,
-                    ),
-                  ],
-                  if ([
-                    Game.gobang,
-                    Game.match3,
-                    Game.sudoku,
-                    Game.stackMatch,
-                  ].contains(game)) ...[
-                    const SizedBox(width: 8),
-                    options(
-                      [false, true],
-                      assisted,
-                      (v) => v ? '辅助对局' : '独立完成',
-                      (v) => assisted = v,
-                    ),
-                  ],
-                  const SizedBox(width: 8),
-                  const Tag('新版规则', color: mint),
-                ],
-              ),
-            ),
-          ] else
-            Text(
-              tab == 0
-                  ? '上海时间 · ${shanghaiWeek(DateTime.now())} 起一周 · 按对局结束时间归属'
-                  : '对局奖励累计，各游戏成绩独立统计',
-              style: const TextStyle(fontSize: 13),
-            ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: ToyCard(
-              borderWidth: 3.5,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Row(
-                      children: [
-                        Tag(
-                          tab == 2
-                              ? '单项游戏纪录'
-                              : tab == 0
-                              ? '家庭周榜'
-                              : '家庭总榜',
-                          color: sun,
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Text(
-                            tab == 2 ? '相同规则的成绩公平比较' : '一起积累快乐，记录每一次进步',
-                            style: const TextStyle(fontSize: 13),
+                  ),
+                if (short)
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 180,
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<Game>(
+                            key: const ValueKey('ranking-game-picker'),
+                            value: game,
+                            isExpanded: true,
+                            itemHeight: 48,
+                            menuMaxHeight: 300,
+                            style: const TextStyle(
+                              color: ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            items: [
+                              for (final value in Game.values)
+                                DropdownMenuItem(
+                                  value: value,
+                                  child: Text(gameNames[value.index]),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() {
+                                game = value;
+                                assisted = false;
+                              });
+                            },
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ruleFilters(levelVersions),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ruleFilters(levelVersions),
                   ),
-                  Expanded(
-                    child: Scrollbar(
-                      controller: rankScroll,
-                      thumbVisibility: true,
-                      child: ListView.separated(
-                        controller: rankScroll,
-                        padding: const EdgeInsets.only(right: 8),
-                        itemCount: rows.length,
-                        separatorBuilder: (_, i) => const SizedBox(height: 6),
-                        itemBuilder: (context, i) {
-                          final r = rows[i], id = r['player'] as String;
-                          return ToyCard(
-                            radius: 14,
-                            shadow: false,
-                            color: id == widget.model.role
-                                ? sun.withValues(alpha: .28)
-                                : const Color(0xFFF7F9FF),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 4,
-                            ),
-                            child: InkWell(
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => ProfilePage(
-                                    model: widget.model,
-                                    role: id,
-                                  ),
+              ] else
+                Text(
+                  tab == 0
+                      ? '上海时间 · ${shanghaiWeek(DateTime.now())} 起一周 · 按对局结束时间归属'
+                      : '对局奖励累计，各游戏成绩独立统计',
+                  style: const TextStyle(fontSize: 13),
+                ),
+              SizedBox(height: compact ? 6 : 10),
+              Expanded(
+                child: ToyCard(
+                  borderWidth: 3.5,
+                  padding: EdgeInsets.all(compact ? 10 : 16),
+                  child: Column(
+                    children: [
+                      if (!short)
+                        Padding(
+                          padding: EdgeInsets.only(bottom: compact ? 8 : 16),
+                          child: Row(
+                            children: [
+                              Tag(
+                                tab == 2
+                                    ? '单项游戏纪录'
+                                    : tab == 0
+                                    ? '家庭周榜'
+                                    : '家庭总榜',
+                                color: sun,
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Text(
+                                  tab == 2 ? '相同规则的成绩公平比较' : '一起积累快乐，记录每一次进步',
+                                  style: const TextStyle(fontSize: 13),
                                 ),
                               ),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 54,
-                                    child: CircleAvatar(
-                                      radius: 19,
-                                      backgroundColor: r['rank'] == 1
-                                          ? sun
-                                          : const Color(0xFFE7EEFF),
-                                      child: Text(
-                                        r['rank'] == null
-                                            ? '—'
-                                            : '${r['rank']}',
-                                        style: const TextStyle(
-                                          color: ink,
-                                          fontFamily: 'Rubik',
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w800,
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                        child: Scrollbar(
+                          controller: rankScroll,
+                          thumbVisibility: true,
+                          child: ListView.separated(
+                            controller: rankScroll,
+                            padding: const EdgeInsets.only(right: 8),
+                            itemCount: rows.length,
+                            separatorBuilder: (_, i) =>
+                                SizedBox(height: compact ? 4 : 6),
+                            itemBuilder: (context, i) {
+                              final r = rows[i], id = r['player'] as String;
+                              return ToyCard(
+                                key: ValueKey('ranking-row-$id'),
+                                radius: 14,
+                                shadow: false,
+                                color: id == widget.model.role
+                                    ? sun.withValues(alpha: .28)
+                                    : const Color(0xFFF7F9FF),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                child: InkWell(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => ProfilePage(
+                                        model: widget.model,
+                                        role: id,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: compact ? 46 : 54,
+                                        child: CircleAvatar(
+                                          radius: compact ? 17 : 19,
+                                          backgroundColor: r['rank'] == 1
+                                              ? sun
+                                              : const Color(0xFFE7EEFF),
+                                          child: Text(
+                                            r['rank'] == null
+                                                ? '—'
+                                                : '${r['rank']}',
+                                            style: const TextStyle(
+                                              color: ink,
+                                              fontFamily: 'Rubik',
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ),
-                                  ExcludeSemantics(
-                                    child: FamilyPortrait(id, size: 48),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      nameOf(id),
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
-                                    ),
-                                  ),
-                                  if (tab != 2 &&
-                                      MediaQuery.sizeOf(context).width >
-                                          1000) ...[
-                                    Tag(
-                                      '本周 +${tab == 0 ? r['points'] : widget.model.weekly.firstWhere((v) => v['player'] == id)['points']}',
-                                      color: mint.withValues(alpha: .2),
-                                    ),
-                                    const SizedBox(width: 24),
-                                    SizedBox(
-                                      width: 120,
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: LinearProgressIndicator(
-                                          value:
-                                              (rows.first['points'] as int) == 0
-                                              ? 0
-                                              : (r['points'] as int) /
-                                                    (rows.first['points']
-                                                        as int),
-                                          minHeight: 10,
-                                          color: id == widget.model.role
-                                              ? coral
-                                              : mint,
-                                          backgroundColor: cream,
+                                      ExcludeSemantics(
+                                        child: FamilyPortrait(
+                                          id,
+                                          size: compact ? 40 : 48,
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 24),
-                                  ],
-                                  Flexible(
-                                    child: Text(
-                                      tab == 2
-                                          ? performance(game, r)
-                                          : '${r['points']}分',
-                                      textAlign: TextAlign.end,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 17,
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          nameOf(id),
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium,
+                                        ),
                                       ),
-                                    ),
+                                      if (tab != 2 &&
+                                          MediaQuery.sizeOf(context).width >
+                                              1000) ...[
+                                        Tag(
+                                          '本周 +${tab == 0 ? r['points'] : widget.model.weekly.firstWhere((v) => v['player'] == id)['points']}',
+                                          color: mint.withValues(alpha: .2),
+                                        ),
+                                        const SizedBox(width: 24),
+                                        SizedBox(
+                                          width: 120,
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            child: LinearProgressIndicator(
+                                              value:
+                                                  (rows.first['points']
+                                                          as int) ==
+                                                      0
+                                                  ? 0
+                                                  : (r['points'] as int) /
+                                                        (rows.first['points']
+                                                            as int),
+                                              minHeight: 10,
+                                              color: id == widget.model.role
+                                                  ? coral
+                                                  : mint,
+                                              backgroundColor: cream,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 24),
+                                      ],
+                                      Flexible(
+                                        child: Text(
+                                          tab == 2
+                                              ? performance(game, r)
+                                              : '${r['points']}分',
+                                          textAlign: TextAlign.end,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 17,
+                                          ),
+                                        ),
+                                      ),
+                                      const Icon(Icons.chevron_right),
+                                    ],
                                   ),
-                                  const Icon(Icons.chevron_right),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+                                ),
+                              );
+                            },
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tab == 2
-                ? switch (game) {
-                    Game.gobang || Game.flying => '胜场相同并列；胜率仅展示，不打破并列。',
-                    Game.game2048 => '先比较单局成绩，再比较同一局最高数字。',
-                    Game.match3 => '仅通关局：先比较成绩，再比较剩余步数。',
-                    Game.sudoku => '同难度同辅助状态：先比较有效用时，再比较错误次数。点击记录可查看精确毫秒。',
-                    Game.memory => '同对数：先比较尝试次数，再比较有效用时。点击记录可查看精确毫秒。',
-                    Game.stackMatch =>
-                      '同难度、同关卡版本、同关卡与辅助状态：先比较有效用时，再比较取牌次数；同成绩并列。',
-                  }
-                : '家庭积分记录参与积累，同分同名次。',
-            style: const TextStyle(fontSize: 12),
-          ),
-        ],
+              SizedBox(height: short ? 4 : 8),
+              if (short)
+                Tooltip(
+                  message: rankingRule,
+                  triggerMode: TooltipTriggerMode.tap,
+                  child: const Text('查看排名规则 ⓘ', style: TextStyle(fontSize: 12)),
+                )
+              else
+                Text(rankingRule, style: const TextStyle(fontSize: 12)),
+            ],
+          );
+        },
       ),
     );
   }
+
+  String get rankingRule => tab == 2
+      ? switch (game) {
+          Game.gobang || Game.flying => '胜场相同并列；胜率仅展示，不打破并列。',
+          Game.game2048 => '先比较单局成绩，再比较同一局最高数字。',
+          Game.match3 => '仅通关局：先比较成绩，再比较剩余步数。',
+          Game.sudoku => '同难度同辅助状态：先比较有效用时，再比较错误次数。点击记录可查看精确毫秒。',
+          Game.memory => '同对数：先比较尝试次数，再比较有效用时。点击记录可查看精确毫秒。',
+          Game.stackMatch => '同难度、同关卡版本、同关卡与辅助状态：先比较有效用时，再比较取牌次数；同成绩并列。',
+        }
+      : '家庭积分记录参与积累，同分同名次。';
 }
 
 class ProfilePage extends StatefulWidget {

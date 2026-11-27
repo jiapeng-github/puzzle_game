@@ -199,7 +199,9 @@ class Rules {
       case Game.flying:
         d.addAll({
           'planes': List.generate(4, (_) => List.filled(4, -1)),
-          'turn': rng.next(4),
+          // Adventure starts with seat 1; its setup keeps that seat human.
+          // Classic keeps random starters. Snapshot restoration never resets it.
+          'turn': c.mode == 'adventure' ? 0 : rng.next(4),
           'dice': 0,
           'misses': [0, 0, 0, 0],
           'rolls': 0,

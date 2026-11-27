@@ -31,6 +31,74 @@ RuleState fly(RuleState s) => Rules.apply(s, 'fly', {
 }, revision: s.revision).state;
 
 void main() {
+  test(
+    'new adventures start at seat one with zero rolls and every plane in base',
+    () {
+      for (var seed = 0; seed < 64; seed++) {
+        for (final seats in <List<String?>>[
+          ['girl', null, null, null],
+          [null, 'boy', null, null],
+        ]) {
+          final state = Rules.create(
+            GameConfig(game: Game.flying, mode: 'adventure', players: seats),
+            seed,
+          );
+          expect(state.data['turn'], 0);
+          expect(state.data['rolls'], 0);
+          expect(state.data['rollId'], 0);
+          expect(state.data['dice'], 0);
+          expect(state.data['moves'], 0);
+          expect(
+            state.data['planes'],
+            List.generate(4, (_) => List.filled(4, -1)),
+          );
+          expect(state.data['actions'], [0, 0, 0, 0]);
+          expect(state.data['flightEvents'], isEmpty);
+          expect(state.started, isFalse);
+          expect(state.revision, 0);
+        }
+      }
+    },
+  );
+  test('classic retains the original random starter and random stream', () {
+    final starters = <int>{};
+    for (var seed = 0; seed < 64; seed++) {
+      final rng = SeededRandom(seed), expectedSeat = rng.next(4);
+      final state = Rules.create(
+        GameConfig(
+          game: Game.flying,
+          mode: 'standard',
+          players: ['boy', null, null, null],
+        ),
+        seed,
+      );
+      expect(state.data['turn'], expectedSeat);
+      expect(state.rng, rng.state);
+      starters.add(state.data['turn'] as int);
+    }
+    expect(starters, {0, 1, 2, 3});
+  });
+  test(
+    'restoring an existing adventure preserves its turn, rolls and planes',
+    () {
+      final state = flight(
+        from: 17,
+        dice: 4,
+        edit: (d) {
+          d['turn'] = 2;
+          d['rolls'] = 19;
+          d['rollId'] = 19;
+          d['started'] = true;
+          d['planes'][2][0] = 12;
+        },
+      );
+      final restored = RuleState.fromJson(state.toJson());
+      expect(restored.toJson(), state.toJson());
+      expect(restored.data['turn'], 2);
+      expect(restored.data['rolls'], 19);
+      expect(restored.data['planes'][2][0], 12);
+    },
+  );
   test('special cells are disjoint from one another and safe starts', () {
     final all = [
       ...accelerators,

@@ -59,14 +59,15 @@ void main() {
     expect(started.state.config.level, 1);
     expect(started.state.config.difficulty, 0);
     await tester.tap(find.text('返回大厅'));
-    await waitFor(find.text('继续萌宠叠叠消'));
+    final resumeStack = find.byKey(const ValueKey('home-stackMatch-resume'));
+    await waitFor(resumeStack);
     await tester.scrollUntilVisible(
-      find.text('继续萌宠叠叠消'),
+      resumeStack,
       220,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('继续萌宠叠叠消'));
+    await tester.tap(resumeStack);
     await waitFor(find.byType(PlayPage));
     expect(find.byType(PlayPage), findsOneWidget);
     expect(find.text('休息一下'), findsNothing);

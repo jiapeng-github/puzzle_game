@@ -110,6 +110,7 @@ void main() {
         });
         await tester.pumpAndSettle();
         expect(find.byType(FlightRulesDialog), findsOneWidget);
+        expect(find.textContaining('冒险新局由1号位先掷骰。'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         model.dispose();

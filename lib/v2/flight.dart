@@ -1022,10 +1022,11 @@ class FlightRulesDialog extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 22),
-            const Text(
+            Text(
+              '${adventure ? '冒险新局由1号位先掷骰。' : '经典新局随机决定先手。'}电脑座位轮到时自动行动，继续存档保留原回合。\n'
               '掷6起飞并奖励再掷 · 精确抵达54 · 安全格免撞击 · 终点道无事件\n无在途飞机且连续3次未掷6，下次必出6。特殊格每次只触发一次，按最终落点处理碰撞。',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 24),
             ToyButton(
