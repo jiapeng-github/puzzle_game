@@ -32,6 +32,17 @@ flutter build apk --release --split-per-abi
 # 发布前需自行配置正式签名；当前 Android 工程仍沿用原调试签名配置。
 ```
 
+向测试人员交付新版时，递增 `pubspec.yaml` 中 `+` 后的构建号，并记录源码提交、构建类型、ABI、APK 内的版本和 SHA-256。Flutter 的 ABI 分包会在 Android `versionCode` 中编码 ABI，因此请从实际 APK 读取版本。需要保留存档时，使用相同签名和相同 ABI 的新版包覆盖安装。
+
+```sh
+apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+git rev-parse HEAD
+apkanalyzer apk summary "$apk"
+shasum -a 256 "$apk"
+```
+
+排查 x86_64 模拟器的 Debug 启动时，可用 `flutter build apk --debug --target-platform android-x64` 只打目标架构，缩短安装时间。在 TCG + swangle 环境遇到宿主 QEMU 渲染崩溃时，可在应用退出后运行 `adb -s emulator-5554 shell am start -n com.family.puzzle_game/.MainActivity --ez enable-impeller false` 做对照，并在复测记录中注明该次启动参数。
+
 2026-10-04 已完成 Android Debug APK 构建，并在 Android Studio 内的 Pixel Tablet API 37 ARM64 模拟器（`emulator-5554`）安装启动，确认进入六游戏大厅。构建使用 Java 25，已补齐 NDK 28.2.13676358、CMake 3.22.1，以及插件需要的 Platform 35/36。Release 构建和真机音频仍未验证。
 
 本机首次构建遇到 Maven TLS 握手失败和 Google 存储下载慢的问题。成功运行时仅为该进程指定 TLS 1.2、清空继承的代理，并使用 [Flutter 文档列出的 CFUG 镜像](https://docs.flutter.dev/community/china)下载引擎；没有关闭证书验证或修改全局代理。以下为本机已验证的启动配置，其他机器需替换 JDK、Flutter 路径及设备 ID：

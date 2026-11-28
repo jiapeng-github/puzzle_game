@@ -58,7 +58,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('休息一下'), findsNothing);
-        await tester.tap(find.byTooltip('暂停'));
+        if (game == Game.flying) {
+          // Match Android's back gesture before using the persistent header.
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.byTooltip('暂停'));
+        }
         await tester.runAsync(() async {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         });
